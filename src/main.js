@@ -839,7 +839,8 @@ async function loadData(){
     if(!subscribed){ subscribed=true; api.subscribe(onRemoteClient,onRemoteSettings); }
   }catch(e){
     console.error(e);
-    S.loadErr = /permission|policy|401|403|JWT/i.test(String(e.message||e.code||'')) ? 'Tu usuario no tiene acceso a los datos. Revisa que tu correo esté autorizado.' : 'No se pudieron cargar los datos. Revisa tu conexión a internet.';
+    const det=[e.code,e.message].filter(Boolean).join(' · ');
+    S.loadErr = (/permission|policy|401|403|JWT/i.test(String(e.message||'')+' '+String(e.code||'')) ? 'Tu usuario no tiene acceso a los datos. Revisa que tu correo esté autorizado.' : 'No se pudieron cargar los datos. Revisa tu conexión a internet.') + (det?' (Detalle: '+det+')':'');
     render();
   }
 }

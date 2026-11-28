@@ -97,3 +97,11 @@ do $$ begin
   begin alter publication supabase_realtime add table public.clients; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.settings; exception when duplicate_object then null; end;
 end $$;
+
+-- 6. Permisos de acceso para usuarios con sesión iniciada (las reglas RLS de arriba siguen filtrando).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.clients to authenticated;
+grant select, insert, update, delete on public.settings to authenticated;
+grant select on public.allowed_users to authenticated;
+grant select on public.audit_log to authenticated;
+grant execute on function public.is_allowed() to authenticated;
