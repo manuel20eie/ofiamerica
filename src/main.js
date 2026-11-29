@@ -58,16 +58,19 @@ const ST = {
   contrato_env_c:{l:'Nuevo contrato enviado (mismas condiciones)',w:'cli'},
   firmado_c:{l:'Contrato firmado por ambas partes',w:'cli'},
   clave:{l:'Clave de acceso recibida',w:'ofi'},
-  cambiado:{l:'Dirección cambiada',w:'ofi'},
+  sii_c:{l:'Solicitud enviada al SII · esperando respuesta',w:'sii'},
+  sii_rech:{l:'El SII rechazó la solicitud',w:'ofi'},
+  cambiado:{l:'Dirección aprobada por el SII',w:'ofi'},
   notificado:{l:'Cliente notificado · caso cerrado',w:null,fin:true},
   baja:{l:'Baja registrada',w:null,fin:true}
 };
-const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',cambiado:'Dirección cambiada',notificado:'Notificado',baja:'Baja'};
-const stLabel = k => k==='cambiado' ? 'Dirección cambiada a '+S.set.nuevaDir : ST[k].l;
+const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',sii_c:'Esperando SII',sii_rech:'Rechazo SII',cambiado:'Aprobado SII',notificado:'Notificado',baja:'Baja'};
+const stLabel = k => k==='cambiado' ? 'SII aprobó el cambio a '+S.set.nuevaDir : (ST[k]?ST[k].l:k);
 const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
-const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','cambiado','notificado'];
-const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>k!=='observ'&&k!=='facturado');
+const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','sii_c','sii_rech','cambiado','notificado'];
+const LOOPS = ['observ','sii_rech'];
+const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>!LOOPS.includes(k)&&k!=='facturado');
 const orderFor = c => c.tipo==='A'?ORDER_A:c.tipo==='B'?ORDER_B:ORDER_C;
 const ACTIONS = {
   transf: c => c.tipo==='B' ? [{l:'Esperar que constituya la empresa',to:'esp_empresa'}] : [{l:'Envié el correo pidiendo los datos',to:'sol_datos'}],
@@ -85,7 +88,9 @@ const ACTIONS = {
   acepta: () => [{l:'Envié el nuevo contrato',to:'contrato_env_c'}],
   contrato_env_c: () => [{l:'Ambas partes firmaron',to:'firmado_c'}],
   firmado_c: () => [{l:'Recibí la clave del cliente',to:'clave',modal:'clave'}],
-  clave: () => [{l:'Cambié la dirección a '+S.set.nuevaDir+' en el SII',to:'cambiado'}],
+  clave: () => [{l:'Envié al SII la solicitud de cambio a '+S.set.nuevaDir,to:'sii_c'}],
+  sii_c: () => [{l:'El SII aprobó el cambio',to:'cambiado'},{l:'El SII rechazó la solicitud',to:'sii_rech',sec:true,modal:'rech'}],
+  sii_rech: () => [{l:'Corregí y reenvié la solicitud al SII',to:'sii_c'}],
   cambiado: () => [{l:'Avisé al cliente que su dirección está actualizada',to:'notificado'}]
 };
 const WHO = {ofi:'Te toca a ti',cli:'Espera al cliente',sii:'Espera al SII'};
@@ -216,14 +221,14 @@ V.inicio = () => {
 
 V.tablero = (onlyLate) => {
   const set=S.boardSet; const f=S.boardFilter||(onlyLate?'late':'all');
-  const order = set==='AB'?ORDER_B.filter(k=>k!=='observ'):set==='C'?ORDER_C:['baja'];
+  const order = set==='AB'?ORDER_B.filter(k=>!LOOPS.includes(k)):set==='C'?ORDER_C.filter(k=>!LOOPS.includes(k)):['baja'];
   let cs = S.clients.filter(c=> set==='AB'?(c.tipo==='A'||c.tipo==='B'):set==='C'?c.tipo==='C':c.tipo==='D');
   if(S.boardTipo && set==='AB') cs=cs.filter(c=>c.tipo===S.boardTipo);
   if(f==='late') cs=cs.filter(isLate); else if(f==='ofi') cs=cs.filter(c=>waitOf(c)==='ofi'); else if(f==='cli') cs=cs.filter(c=>waitOf(c)==='cli'||waitOf(c)==='sii');
-  const colOf = c => c.stage==='observ'?'contrato_env':c.stage;
+  const colOf = c => c.stage==='observ'?'contrato_env':c.stage==='sii_rech'?'sii_c':c.stage;
   const cols = order.map(k=>{ const items=cs.filter(c=>colOf(c)===k).sort((a,b)=>daysIn(b)-daysIn(a)); const cap=k==='por_contactar'?6:30;
     return `<div class="col"><div class="ch"><span>${SHORT[k]}</span>${ST[k].w?`<span class="w">${ST[k].w==='ofi'?'· tú':ST[k].w==='sii'?'· SII':'· cliente'}</span>`:''}<span class="c">${items.length}</span></div>
-      <div class="cards">${items.slice(0,cap).map(c=>`<div class="kc ${isLate(c)?'late':''}" data-go="cliente-${c.id}" style="cursor:pointer"><div class="t">${tchip(c.tipo)}<span>${esc(nombre(c))}</span></div><div class="m">${c.stage==='observ'?'<span class="pill warn">Con observaciones</span>':''}${daysPill(c)}${c.tipo==='D'&&c.baja?`<span class="pill">${esc(c.baja.t)}</span>`:''}</div>${!isFin(c)?`<button class="btn sm" data-act="quick" data-id="${c.id}" style="align-self:flex-start">${ico('check','style="width:14px;height:14px"')}Avanzar</button>`:''}</div>`).join('')}
+      <div class="cards">${items.slice(0,cap).map(c=>`<div class="kc ${isLate(c)?'late':''}" data-go="cliente-${c.id}" style="cursor:pointer"><div class="t">${tchip(c.tipo)}<span>${esc(nombre(c))}</span></div><div class="m">${c.stage==='observ'?'<span class="pill warn">Con observaciones</span>':c.stage==='sii_rech'?'<span class="pill bad">Rechazado por el SII</span>':''}${daysPill(c)}${c.tipo==='D'&&c.baja?`<span class="pill">${esc(c.baja.t)}</span>`:''}</div>${!isFin(c)?`<button class="btn sm" data-act="quick" data-id="${c.id}" style="align-self:flex-start">${ico('check','style="width:14px;height:14px"')}Avanzar</button>`:''}</div>`).join('')}
       ${items.length>cap?`<a class="link" style="padding:4px 4px 2px;font-size:12.5px" href="${k==='baja'?'#clientes':'#cambio'}">+${items.length-cap} más en ${k==='baja'?'Clientes':'Cambio de dirección'}</a>`:''}</div></div>`; }).join('');
   const seg=(v,l)=>`<button class="chip" aria-pressed="${set===v}" data-board="${v}">${l}</button>`;
   const fl=(v,l)=>`<button class="chip" aria-pressed="${f===v}" data-bfilter="${v}">${l}</button>`;
@@ -260,10 +265,10 @@ function timeline(c){
   }
   const order=orderFor(c); const doneKeys=c.hist.map(h=>h.k); const curIdx=order.indexOf(c.stage);
   return `<ul class="tl">${order.map((k,idx)=>{
-    if(k==='observ' && !doneKeys.includes('observ')) return '';
+    if(LOOPS.includes(k) && !doneKeys.includes(k)) return '';
     const hs=c.hist.map((h,i)=>({h,i})).filter(x=>x.h.k===k); const hi=hs.length?hs[hs.length-1]:null;
     const isCur=k===c.stage; const done=!isCur && hi && (idx<curIdx || ST[c.stage].fin);
-    const cls=isCur?(ST[k].fin?'done':'cur'):done?'done':k==='observ'?'loop':'todo';
+    const cls=isCur?(ST[k].fin?'done':'cur'):done?'done':LOOPS.includes(k)?'loop':'todo';
     const w=ST[k].w;
     return `<li class="${cls}"><span class="dotc">${cls==='done'?ico('check','style="width:12px;height:12px"'):''}</span>
       <div><div class="lab">${esc(stLabel(k))}${hs.length>1?` <span class="pill warn" style="font-size:11px">${hs.length} veces</span>`:''}</div>${w&&!done&&!ST[k].fin?`<div class="who">${WHO[w]}</div>`:''}${k==='clave'&&hi?'<div class="who">La clave no se guarda en el sistema</div>':''}</div>
@@ -280,6 +285,8 @@ V.cliente = (id) => {
      <div class="when"><label for="adv-date">Fecha del paso:</label><input type="date" class="inp" id="adv-date" value="${S.advDate||TODAY_ISO}" max="${TODAY_ISO}"><span>Se guarda sola; cámbiala si el paso ocurrió otro día.</span>${c.hist.length>1?'<span style="flex:1"></span><button class="btn sm ghost" data-act="undo" data-id="'+c.id+'">Deshacer último paso</button>':''}</div>
      ${c.tipo==='C'&&c.stage==='contactado'?'<div class="note">Si responde que no acepta o no renueva, el cliente pasa al <b>caso D</b> con la fecha y el motivo, y cuenta en el reporte mensual.</div>':''}
      ${c.stage==='datos_ok'||c.stage==='sol_datos'?(faltan(c).length?`<div class="lock">${ico('alert')}<span><b>Datos de contrato incompletos.</b> Faltan: ${esc(faltan(c).join(', '))}. <a class="link" href="#editar-${c.id}">Completar</a></span></div>`:'<div class="note"><b>Datos de contrato completos.</b> Ya puedes redactar el contrato.</div>'):''}
+     ${c.stage==='sii_c'?`<div class="note">El SII tiene 3 días para aprobar o rechazar. Si pasan más de ${S.set.plazo} días sin respuesta, el caso aparece en <b>Atrasados</b>.</div>`:''}
+     ${c.stage==='sii_rech'?'<div class="note">Revisa el motivo del rechazo en la bitácora, corrige y vuelve a enviar la solicitud al SII.</div>':''}
      ${c.stage==='doc_env'?'<div class="note">El trámite ante el SII lo hace el cliente. Marca la aprobación cuando te avise; desde ahí aparecerá en <b>Aprobados sin facturar</b>.</div>':''}
      </div></section>`;
   const dv=diasVence(c);
@@ -294,8 +301,8 @@ V.cliente = (id) => {
       <section class="card"><div class="hd"><h2>Observaciones</h2><span class="sub">lo que conviene recordar de este cliente</span><span class="sp"></span>${S.obsEdit===c.id?'':`<button class="btn sm" data-act="obsedit" data-id="${c.id}">${ico('edit','style="width:14px;height:14px"')}${c.obs?'Editar':'Agregar'}</button>`}</div>
         <div class="bd">${S.obsEdit===c.id?`<div style="display:flex;flex-direction:column;gap:8px"><textarea class="inp" id="obs-edit" aria-label="Observaciones" style="min-height:96px" placeholder="Ej.: Prefiere que lo contacten por WhatsApp. Paga siempre a fin de mes. El contador es quien firma.">${esc(c.obs||'')}</textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="obscancel" data-id="${c.id}">Cancelar</button><button class="btn sm pri" data-act="obssave" data-id="${c.id}">Guardar</button></div></div>`
           :c.obs?`<div style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(c.obs)}</div>${c.obsF?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Actualizado el ${fdate(c.obsF)}</div>`:''}`:`<div style="color:var(--muted);font-size:13px">Sin observaciones. A diferencia de la bitácora, aquí va un texto fijo que siempre se ve al abrir la ficha.</div>`}</div></section>
-      <section class="card"><div class="hd"><h2>Etapas</h2><span class="sub">${c.tipo==='D'?'Historial':'Paso '+(Math.max(ci,0)+1)+' de '+order.filter(k=>k!=='observ').length}</span><span class="sp"></span>${c.tipo!=='D'?`<label for="setst" style="font-size:12.5px;color:var(--muted)" class="hide-sm">Cambiar etapa</label><select class="inp" id="setst" aria-label="Cambiar etapa" data-setstage="${c.id}" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">${'Cambiar etapa…'}</option>${order.filter(k=>k!==c.stage).map(k=>`<option value="${k}">${esc(SHORT[k])}</option>`).join('')}</select>`:''}</div>
-        ${c.tipo!=='D'?`<div class="steps-h" style="padding-top:12px">${order.filter(k=>k!=='observ').map(k=>{const j=order.indexOf(k);const cj=order.indexOf(c.stage);return `<span class="${j<cj||ST[c.stage].fin?'d':j===cj?'c':''}"></span>`}).join('')}</div>`:''}
+      <section class="card"><div class="hd"><h2>Etapas</h2><span class="sub">${c.tipo==='D'?'Historial':'Paso '+(Math.max(ci,0)+1)+' de '+order.filter(k=>!LOOPS.includes(k)).length}</span><span class="sp"></span>${c.tipo!=='D'?`<label for="setst" style="font-size:12.5px;color:var(--muted)" class="hide-sm">Cambiar etapa</label><select class="inp" id="setst" aria-label="Cambiar etapa" data-setstage="${c.id}" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">${'Cambiar etapa…'}</option>${order.filter(k=>k!==c.stage).map(k=>`<option value="${k}">${esc(SHORT[k])}</option>`).join('')}</select>`:''}</div>
+        ${c.tipo!=='D'?`<div class="steps-h" style="padding-top:12px">${order.filter(k=>!LOOPS.includes(k)).map(k=>{const j=order.indexOf(k);const cj=order.indexOf(c.stage);return `<span class="${j<cj||ST[c.stage].fin?'d':j===cj?'c':''}"></span>`}).join('')}</div>`:''}
         ${timeline(c)}</section>
       <section class="card"><div class="hd"><h2>Bitácora</h2><span class="sub">notas con fecha, para no buscar en el correo</span></div><div class="bd" style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><textarea class="inp" id="note-new" aria-label="Nueva nota" placeholder="Ej.: Le reenvié el contrato; pidió cambiar la cláusula 3" style="flex:1;min-width:200px;min-height:44px"></textarea><button class="btn pri" data-act="note" data-id="${c.id}">Agregar nota</button></div>
@@ -595,6 +602,12 @@ function doAction(c,a,d){
     return;
   }
   if(a.modal==='factura'){ facturaModal(c,d); return; }
+  if(a.modal==='rech'){
+    modal({title:'El SII rechazó la solicitud',desc:esc(nombre(c))+'. El motivo queda en la bitácora para corregirlo.',ok:'Registrar rechazo',danger:true,
+      body:`<div class="field"><label for="m-rm">Motivo del rechazo</label><textarea class="inp" id="m-rm" placeholder="Ej.: falta firma del representante en el contrato"></textarea></div>`,
+      onOk:l=>{ const m=l.querySelector('#m-rm').value.trim(); if(!m) return 'Escribe el motivo del rechazo.'; return advance(c,a,d,cc=>note(cc,d,'El SII rechazó la solicitud de cambio de domicilio: '+m)); }});
+    return;
+  }
   if(a.modal==='baja'){ bajaModal(c,a.bt,d); return; }
   if(a.modal==='clave'){
     modal({title:'Clave recibida',desc:'Solo se marca que la recibiste. La clave no se escribe ni se guarda en el sistema.',ok:'Marcar como recibida',body:`<div class="lock">${ico('lock')}<span>Usa la clave directamente en el sitio del SII y no la anotes en la bitácora.</span></div>`,onOk:()=>advance(c,a,d,cc=>{cc.clave=true;})});
