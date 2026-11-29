@@ -470,11 +470,12 @@ V.cambio = () => {
 
 function monthStats(y,m){
   const start=`${y}-${pad(m+1)}-01`; const endD=new Date(y,m+1,0); const end=iso(endD); const snap = end>TODAY_ISO?TODAY_ISO:end;
-  const r={cerrados:[],porFirmar:[],sinResp:[],noAcepta:[],noRenueva:[],ingreso:0,facturas:[],renov:[],pa:[]};
+  const r={cerrados:[],porFirmar:[],sinResp:[],enProceso:[],noAcepta:[],noRenueva:[],ingreso:0,facturas:[],renov:[],pa:[]};
   S.clients.forEach(c=>{
     const fin=c.hist.find(h=>h.k==='facturado'||h.k==='notificado'); if(fin && fin.f>=start && fin.f<=end) r.cerrados.push(c);
     if(c.baja && c.baja.f>=start && c.baja.f<=end) (c.baja.t==='No renueva'?r.noRenueva:r.noAcepta).push(c);
     const s=stageAt(c,snap); if(s&&POR_FIRMAR.includes(s)) r.porFirmar.push(c); if(s&&SIN_RESP.includes(s)) r.sinResp.push(c);
+    if(s&&!POR_FIRMAR.includes(s)&&!SIN_RESP.includes(s)&&!(ST[s]&&ST[s].fin)) r.enProceso.push(c);
     if(c.factura && c.factura.f>=start && c.factura.f<=end){ r.ingreso+=Number(c.factura.monto)||0; r.facturas.push(c); }
     c.contratos.forEach(k=>k.renov.forEach(rv=>{ if(rv.folio && rv.f>=start && rv.f<=end){ r.ingreso+=Number(rv.monto)||0; r.renov.push(c); } }));
     const k=curK(c); if(k && k.pa && k.pa.env && k.pa.env>=start && k.pa.env<=end) r.pa.push(c);
@@ -502,10 +503,10 @@ V.reporte = () => {
   <div class="g2">
     <section class="card"><div class="hd"><h2>Cerrados por mes</h2><span class="sub">últimos 6 meses</span></div><div class="bd"><div class="bars">${series.map(s=>`<div class="b ${s.yy===y&&s.mm===m?'cur':''}"><span class="v">${s.v}</span><span class="bar" style="height:${s.v/mx*100}%"></span><span class="x">${MES[s.mm]}</span></div>`).join('')}</div></div></section>
     <section class="card"><div class="hd"><h2>Detalle de ${MESL[m].toLowerCase()}</h2></div><div class="list">
-      ${[['Cerrados',r.cerrados],['No aceptan',r.noAcepta],['No renuevan',r.noRenueva],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp]].map(([l,arr])=>arr.length?`<div class="row" style="background:var(--surface-2);font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:7px 16px;min-height:0">${l}</div>`+arr.map(c=>clientRow(c,c.factura&&l==='Cerrados'?`<span class="num" style="font-size:12.5px">${clp(c.factura.monto)}</span>`:'')).join(''):'').join('')||'<div class="empty">Sin movimientos este mes.</div>'}
+      ${[['Cerrados',r.cerrados],['No aceptan',r.noAcepta],['No renuevan',r.noRenueva],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp],['En proceso',r.enProceso]].map(([l,arr])=>arr.length?`<div class="row" style="background:var(--surface-2);font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:7px 16px;min-height:0">${l}</div>`+arr.map(c=>clientRow(c,c.factura&&l==='Cerrados'?`<span class="num" style="font-size:12.5px">${clp(c.factura.monto)}</span>`:'')).join(''):'').join('')||'<div class="empty">Sin movimientos este mes.</div>'}
     </div></section>
   </div>
-  <p class="note">"Sin respuesta" cuenta los casos que esperan algo del cliente: datos de la empresa, datos del contrato, respuesta al cambio o la clave. "Por firmar" cuenta los contratos enviados sin firma. El ingreso suma las facturas nuevas del mes y las renovaciones con N° de factura; el caso C sigue su facturación existente.</p></div>`;
+  <p class="note">"Sin respuesta" cuenta los casos que esperan algo del cliente: datos de la empresa, datos del contrato, respuesta al cambio o la clave. "Por firmar" cuenta los contratos enviados sin firma. "En proceso" son los demás casos abiertos al cierre del mes, por ejemplo los que esperan un paso tuyo, la respuesta del SII o la factura. El ingreso suma las facturas nuevas del mes y las renovaciones con N° de factura; el caso C sigue su facturación existente.</p></div>`;
 };
 
 V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px">
@@ -732,8 +733,8 @@ async function exportXlsx(what){
   if(what==='cambio'){ add('Cambio de dirección', S.clients.filter(enProceso).map(c=>({'Cliente':nombre(c),'RUT':c.rut,'Respuesta':RESP[respuesta(c)][0],'Etapa':stLabel(c.stage),'Desde':last(c).f,'Estado contrato':curK(c)?KST[cStat(c)][0]:'','Teléfono':c.tel,'Correo':c.email}))); file='cambio-direccion'; }
   if(what==='reporte'){
     const ym=(S.rmonth||curYM()).split('-').map(Number); const r=monthStats(ym[0],ym[1]);
-    add('Resumen', [{'Mes':MESL[ym[1]]+' '+ym[0],'Cerrados':r.cerrados.length,'Por firmar':r.porFirmar.length,'Sin respuesta':r.sinResp.length,'No aceptan el cambio':r.noAcepta.length,'No renuevan':r.noRenueva.length,'Ingreso del mes':r.ingreso,'Facturas nuevas':r.facturas.length,'Renovaciones facturadas':r.renov.length}]);
-    const det=[]; [['Cerrado',r.cerrados],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp],['No acepta el cambio',r.noAcepta],['No renueva',r.noRenueva]].forEach(([g,arr])=>arr.forEach(c=>det.push({'Grupo':g,'Cliente':nombre(c),'RUT':c.rut,'Caso':c.tipo,'Etapa actual':stLabel(c.stage),'Factura':c.factura?c.factura.num:'','Monto':c.factura&&g==='Cerrado'?Number(c.factura.monto)||0:''})));
+    add('Resumen', [{'Mes':MESL[ym[1]]+' '+ym[0],'Cerrados':r.cerrados.length,'Por firmar':r.porFirmar.length,'Sin respuesta':r.sinResp.length,'En proceso':r.enProceso.length,'No aceptan el cambio':r.noAcepta.length,'No renuevan':r.noRenueva.length,'Ingreso del mes':r.ingreso,'Facturas nuevas':r.facturas.length,'Renovaciones facturadas':r.renov.length}]);
+    const det=[]; [['Cerrado',r.cerrados],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp],['En proceso',r.enProceso],['No acepta el cambio',r.noAcepta],['No renueva',r.noRenueva]].forEach(([g,arr])=>arr.forEach(c=>det.push({'Grupo':g,'Cliente':nombre(c),'RUT':c.rut,'Caso':c.tipo,'Etapa actual':stLabel(c.stage),'Factura':c.factura?c.factura.num:'','Monto':c.factura&&g==='Cerrado'?Number(c.factura.monto)||0:''})));
     add('Detalle', det); file='reporte-'+ym[0]+'-'+pad(ym[1]+1);
   }
   const out = XLSX.write(wb,{bookType:'xlsx',type:'array'});
