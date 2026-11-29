@@ -17,6 +17,11 @@ const clp = n => '$ '+Math.round(Number(n)||0).toLocaleString('es-CL');
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const addMonths = (s,m) => { const d=parse(s); const day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+m); const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(); d.setDate(Math.min(day,last)); return iso(d); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);}));
+const okDate = v => { if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')) return false; const y=Number(v.slice(0,4)); return y>=1990 && y<=2100; };
+const DATE_MSG = 'Una fecha está mal escrita: el año debe tener 4 dígitos (entre 1990 y 2100).';
+// Revisa los campos de fecha de un formulario o ventana; devuelve el mensaje de error o null.
+function badDates(root){ for(const x of root.querySelectorAll('input[type=date]')){ if(x.value && !okDate(x.value)){ x.focus(); return DATE_MSG; } if(!x.value && x.validity && x.validity.badInput){ x.focus(); return DATE_MSG; } } return null; }
+const limitDates = root => root.querySelectorAll('input[type=date]').forEach(x=>{ x.min='1990-01-01'; if(!x.max) x.max='2100-12-31'; });
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
 
 /* ---------- RUT chileno ---------- */
@@ -290,11 +295,15 @@ V.cliente = (id) => {
      ${c.stage==='doc_env'?'<div class="note">El trámite ante el SII lo hace el cliente. Marca la aprobación cuando te avise; desde ahí aparecerá en <b>Aprobados sin facturar</b>.</div>':''}
      </div></section>`;
   const dv=diasVence(c);
+  const malas=[]; const chk=(v,l)=>{ if(v && !okDate(v)) malas.push(l); };
+  c.hist.forEach(h=>chk(h.f,'etapa "'+stLabel(h.k)+'"')); c.contratos.forEach((k,i)=>{ chk(k.inicio,'inicio del contrato '+(i+1)); k.renov.forEach((r,j)=>{ chk(r.f,'renovación '+(j+1)+' del contrato '+(i+1)); chk(r.venc,'vencimiento de la renovación '+(j+1)); }); if(k.pa){ chk(k.pa.pend,'PA pendiente'); chk(k.pa.env,'PA enviada'); } });
+  chk(c.transf&&c.transf.f,'transferencia'); chk(c.clienteDesde,'cliente desde'); chk(c.factura&&c.factura.f,'factura'); chk(c.baja&&c.baja.f,'baja');
   const enl=safeUrl(c.enlace);
   return top(esc(nombre(c)),`<a class="btn" href="#editar-${c.id}">${ico('edit')}<span class="hide-sm">Editar datos</span></a>`,true) + `<div class="content">
   <div class="fhead"><div style="flex:1;min-width:0"><div class="meta">${tchip(c.tipo)}<span>Caso ${c.tipo} · ${TIPO[c.tipo]}</span>${c.origen==='existente'?'<span class="pill">Cliente existente</span>':'<span class="pill acc">Cliente nuevo</span>'}</div>
     <h2 class="nm" style="margin-top:6px">${esc(nombre(c))}</h2><div class="meta"><span class="mono">${c.rut?'RUT '+esc(c.rut):c.tipo==='B'?'RUT pendiente (empresa por constituir)':'Sin RUT registrado'}</span>${c.fantasia?'<span>· '+esc(c.fantasia)+'</span>':''}${c.clienteDesde?`<span class="pill acc">${ico('cal','style="width:12px;height:12px"')}Cliente desde ${fdate(c.clienteDesde)}${antig(c.clienteDesde)?' · '+antig(c.clienteDesde):''}</span>`:''}</div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${contactoPill(c)}${curK(c)&&cStat(c)!=='vig'?kPill(curK(c)):''}${porVencer(c)?`<span class="pill warn">${ico('cal','style="width:12px;height:12px"')}Vence en ${dv} días</span>`:''}</div></div>
+  ${malas.length?`<div class="lock" style="background:var(--bad-soft);color:var(--bad)">${ico('alert')}<span><b>Hay ${malas.length===1?'una fecha mal escrita':malas.length+' fechas mal escritas'}</b> (año con más de 4 dígitos): ${esc(malas.join(', '))}. Para un contrato: quítalo con el basurero y agrégalo de nuevo con "Agregar contrato". Para una etapa: usa el lápiz junto a su fecha. Para "cliente desde" o la transferencia: "Editar datos".</span></div>`:''}
   <div class="ficha">
     <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
       ${nextCard}
@@ -561,7 +570,7 @@ function render(keepScroll){
   else if(h==='tablero-atrasados'){ view='tablero'; if(prevHash!==h) S.boardFilter='late'; html=V.tablero(true); }
   else if(V[h]){ view=h; if(h==='tablero'&&prevHash!==h&&prevHash!=='tablero-atrasados'&&!keepScroll) S.boardFilter='all'; html=V[h](); }
   else { view='inicio'; html=V.inicio(); }
-  app.innerHTML=shell(view, html);
+  app.innerHTML=shell(view, html); limitDates(app);
   const mn=document.getElementById('main'); if(mn) mn.scrollTop=scroll;
   prevHash=h; S.stale=false;
 }
@@ -573,9 +582,9 @@ function toast(msg){ document.querySelectorAll('.toast').forEach(x=>x.remove());
 function modal({title,desc,body,ok,onOk,danger}){
   const l=document.createElement('div'); l.className='layer';
   l.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mdl-t"><div class="hd"><h3 id="mdl-t">${title}</h3>${desc?`<p>${desc}</p>`:''}</div><div class="bd">${body||''}<div id="mdl-err" role="alert" style="color:var(--bad);font-size:12.5px"></div></div><div class="ft"><button class="btn" data-m="cancel">Cancelar</button><button class="btn ${danger?'danger':'pri'}" data-m="ok">${ok||'Guardar'}</button></div></div>`;
-  document.body.appendChild(l);
+  document.body.appendChild(l); limitDates(l);
   const close=()=>{ l.remove(); if(S.stale) render(true); };
-  l.addEventListener('click',e=>{ if(e.target===l||e.target.closest('[data-m="cancel"]')) close(); else if(e.target.closest('[data-m="ok"]')){ const err=onOk(l); if(err){ l.querySelector('#mdl-err').textContent=err; } else close(); } });
+  l.addEventListener('click',e=>{ if(e.target===l||e.target.closest('[data-m="cancel"]')) close(); else if(e.target.closest('[data-m="ok"]')){ const err=badDates(l)||onOk(l); if(err){ l.querySelector('#mdl-err').textContent=err; } else close(); } });
   const f=l.querySelector('input:not([type=date]),textarea,select'); if(f && matchMedia('(pointer:fine)').matches) f.focus();
   return l;
 }
@@ -591,6 +600,7 @@ function advance(c, a, dateStr, extra){
 }
 function doAction(c,a,d){
   d=d||(document.getElementById('adv-date')||{}).value||TODAY_ISO;
+  if(!okDate(d)){ toast(DATE_MSG); return; }
   if(d<last(c).f){ toast('La fecha no puede ser anterior al paso anterior ('+fdate(last(c).f)+').'); return; }
   if(a.modal==='rut'){
     modal({title:'La empresa ya existe',desc:'Ingresa los datos de la empresa constituida para seguir con el contrato.',ok:'Guardar y seguir',
@@ -779,7 +789,7 @@ function keepForm(fn){ const vals={}; document.querySelectorAll('#cform [id^="f-
 
 document.addEventListener('change',e=>{
   const t=e.target; if(t.closest('.layer')) return;
-  if(t.dataset.editDate){ const [ci,hi0]=t.dataset.editDate.split(':'); const hi=Number(hi0); const c=byId(ci); if(!c) return; const prev=c.hist[hi-1], nxt=c.hist[hi+1];
+  if(t.dataset.editDate){ if(t.value && !okDate(t.value)){ toast(DATE_MSG); return; } const [ci,hi0]=t.dataset.editDate.split(':'); const hi=Number(hi0); const c=byId(ci); if(!c) return; const prev=c.hist[hi-1], nxt=c.hist[hi+1];
     if(!t.value) return; if(prev&&t.value<prev.f){ toast('No puede ser anterior a '+fdate(prev.f)); return; } if(nxt&&t.value>nxt.f){ toast('No puede ser posterior a '+fdate(nxt.f)); return; }
     c.hist[hi].f=t.value; if(c.hist[hi].k==='facturado'&&c.factura){ c.factura.f=t.value; const k=curK(c); if(k) k.inicio=t.value; } if(c.hist[hi].k==='baja'&&c.baja) c.baja.f=t.value; S.editDate=null; save(c); render(true); toast('Fecha corregida'); }
   if(t.id==='adv-date') S.advDate=t.value;
@@ -813,6 +823,7 @@ document.addEventListener('submit',e=>{
   const id=e.target.dataset.id; const existing=id?byId(id):null; const tipo=existing?existing.tipo:(S.newTipo||'A');
   const errBox=document.getElementById('ferr');
   const fail=msg=>{ errBox.innerHTML=`<div class="lock" style="background:var(--bad-soft);color:var(--bad)">${ico('alert')}<span>${msg}</span></div>`; errBox.scrollIntoView({block:'center',behavior:'smooth'}); };
+  const bd=badDates(e.target); if(bd) return fail(bd);
   const need=[['razon','Razón social'],['rep','Nombre del representante legal'],['reprut','RUT del representante legal']];
   const miss=need.filter(([k])=>!g(k)).map(([,l])=>l);
   if(miss.length) return fail('Faltan campos obligatorios: '+miss.join(', ')+'.');
