@@ -67,6 +67,7 @@ const stLabel = k => k==='cambiado' ? 'Dirección cambiada a '+S.set.nuevaDir : 
 const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','cambiado','notificado'];
+const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>k!=='observ'&&k!=='facturado');
 const orderFor = c => c.tipo==='A'?ORDER_A:c.tipo==='B'?ORDER_B:ORDER_C;
 const ACTIONS = {
   transf: c => c.tipo==='B' ? [{l:'Esperar que constituya la empresa',to:'esp_empresa'}] : [{l:'Envié el correo pidiendo los datos',to:'sol_datos'}],
@@ -362,6 +363,9 @@ function clientForm(c){
       ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Cliente desde (fecha del contrato original)',c.clienteDesde||'',false,{type:'date',hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
       ${t==='A'||t==='B'?f('tf','Fecha de la transferencia',c.transf?c.transf.f:'',false,{type:'date'})+f('tr','Referencia de la transferencia',c.transf?c.transf.ref:'',false,{mono:true,ph:'TEF 000000'}):''}
       ${f('enlace','Enlace a la carpeta del contrato firmado',c.enlace||'',false,{full:true,type:'text',im:'url',ph:'https://www.dropbox.com/...',hint:'Opcional. Pega el enlace de Dropbox o Drive, o escribe la ubicación de la carpeta.'})}</div></section>
+    ${n?`<section class="card"><div class="hd"><h2>¿En qué etapa está?</h2><span class="sub">para casos que ya venían avanzados</span></div><div class="bd fgrid">
+      <div class="field"><label for="f-etapa">Etapa actual</label><select class="inp" id="f-etapa">${startStages(t).map((k,i)=>`<option value="${k}" ${i===0?'selected':''}>${esc(stLabel(k))}</option>`).join('')}</select><span class="hint">${t==='C'?'Si ya aceptó o ya firmó, elige esa etapa: los pasos anteriores quedan marcados como hechos.':'Déjalo en la primera etapa si el caso recién empieza.'}</span></div>
+      ${f('etapaf','Desde qué fecha está en esa etapa',TODAY_ISO,false,{type:'date'})}</div></section>`:''}
     <section class="card"><div class="hd"><h2>Observaciones</h2><span class="sub">opcional</span></div><div class="bd"><div class="field"><label for="f-obs">Observaciones del cliente</label><textarea class="inp" id="f-obs" style="min-height:80px" placeholder="Ej.: Prefiere que lo contacten por WhatsApp.">${esc(c.obs||'')}</textarea><span class="hint">Texto fijo que se ve en la ficha. Los avances con fecha van en la bitácora.</span></div></div></section>
     <div class="note">Solo la razón social y el representante legal son obligatorios para registrar. El resto son los datos que pides por correo para redactar el contrato: la ficha muestra <b>"Datos de contrato completos"</b> cuando están todos.</div>
     <div id="ferr"></div>
@@ -812,7 +816,12 @@ document.addEventListener('submit',e=>{
   if(data.obs) data.obsF=TODAY_ISO;
   const f=g('tf')||TODAY_ISO;
   const isC=tipo==='C'; const kini=g('kini');
-  const c=normClient(Object.assign({id:uid(),tipo,origen:isC?'existente':'nuevo',createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',notas:[],factura:null,baja:null,clave:false,contratos:isC&&kini?[{inicio:kini,periodo:per,renov:[],pa:null,folio:'',monto:data.monto}]:[],transf:isC?null:{f,ref:g('tr')},hist:[{k:isC?'por_contactar':'transf',f:isC?TODAY_ISO:f}],stage:isC?'por_contactar':'transf'},data));
+  const ord=startStages(tipo); const et=ord.includes(g('etapa'))?g('etapa'):ord[0]; const ef=g('etapaf')||TODAY_ISO;
+  if(ef>TODAY_ISO) return fail('La fecha de la etapa no puede ser futura.');
+  if(!isC && et!==ord[0] && ef<f) return fail('La fecha de la etapa no puede ser anterior a la transferencia.');
+  const hist=[{k:ord[0],f:isC?ef:f}]; for(let i=1;i<=ord.indexOf(et);i++) hist.push({k:ord[i],f:ef});
+  const c=normClient(Object.assign({id:uid(),tipo,origen:isC?'existente':'nuevo',createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',notas:[],factura:null,baja:null,clave:false,contratos:isC&&kini?[{inicio:kini,periodo:per,renov:[],pa:null,folio:'',monto:data.monto}]:[],transf:isC?null:{f,ref:g('tr')},hist,stage:et,clave:ord.indexOf(et)>=ord.indexOf('clave')&&ord.includes('clave')},data));
+  if(et!==ord[0]) note(c,TODAY_ISO,'Registrado en la etapa "'+stLabel(et)+'" (caso que ya venía avanzado).');
   S.clients.push(c); save(c); S.newTipo=null; location.hash='#cliente-'+c.id; toast('Cliente registrado en la etapa "'+stLabel(c.stage)+'"');
 });
 
