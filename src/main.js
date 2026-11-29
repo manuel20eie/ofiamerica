@@ -114,7 +114,19 @@ const lsGet = (k,d) => { try{ const v=localStorage.getItem(k); return v==null?d:
 const lsSet = (k,v) => { try{ localStorage.setItem(k,v); }catch(_){} };
 const S = { clients:[], set:JSON.parse(JSON.stringify(DEF_SETTINGS)), user:null, loaded:false, boardSet:'AB', tipOff:lsGet('ofi-tipoff','')==='1', theme:lsGet('ofi-theme','system') };
 
+// Clientes A/B que iban en el camino antiguo (pasos del SII) y aún no se facturan:
+// pasan a la etapa nueva "Firmado por OfiAmérica y documentación enviada".
+function migrateAB(c){
+  if((c.tipo!=='A'&&c.tipo!=='B')||!OLD_KEYS.includes(c.stage)) return false;
+  const i=c.hist.findIndex(h=>OLD_KEYS.includes(h.k)); if(i<0) return false;
+  const f=c.hist[c.hist.length-1].f;
+  c.hist=c.hist.slice(0,i).concat([{k:'firma_doc',f}]); c.stage='firma_doc';
+  return true;
+}
 function normClient(c){
+  const n=normClient0(c); if(migrateAB(n)) n._mig=true; return n;
+}
+function normClient0(c){
   return Object.assign({tipo:'A',origen:'nuevo',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',clienteDesde:'',plan:'',monto:0,periodo:'Anual',transf:null,obs:'',obsF:'',enlace:'',hist:[{k:'transf',f:TODAY_ISO}],stage:'transf',notas:[],factura:null,baja:null,clave:false,contratos:[],susp:false},c,
     {notas:Array.isArray(c.notas)?c.notas:[], contratos:Array.isArray(c.contratos)?c.contratos.map(k=>Object.assign({renov:[],pa:null,folio:'',monto:0},k)):[], hist:Array.isArray(c.hist)&&c.hist.length?c.hist:[{k:c.stage||'transf',f:TODAY_ISO}]});
 }
@@ -122,7 +134,7 @@ const me = () => { if(!S.user) return ''; if(S.user.name) return S.user.name; co
 const initials = () => { const n=me().trim(); if(!n) return '·'; const p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toUpperCase(); };
 
 function save(c){
-  c.updatedAt = new Date().toISOString(); c.updatedBy = S.user ? S.user.email : '';
+  delete c._mig; c.updatedAt = new Date().toISOString(); c.updatedBy = S.user ? S.user.email : '';
   api.saveClient(c).then(ok=>{ if(!ok){ toast('Sin conexión: el cambio quedó guardado en este equipo y se enviará al volver internet.'); updateSync(); } });
 }
 function saveSettings(){ api.saveSettings(S.set).then(ok=>{ if(!ok) toast('Sin conexión: los ajustes se enviarán al volver internet.'); }); }
@@ -153,6 +165,7 @@ const DATOS_CONTRATO = [['razon','Razón social'],['rut','RUT de la empresa'],['
 const faltan = c => DATOS_CONTRATO.filter(([k])=>!c[k] || (k==='razon'&&String(c.razon).startsWith('Por constituir'))).map(([,l])=>l);
 const datosPill = c => { const f=faltan(c); return f.length? `<span class="pill warn" title="Faltan: ${esc(f.join(', '))}">Datos de contrato: faltan ${f.length}</span>` : '<span class="pill ok">Datos de contrato completos</span>'; };
 const contactoPill = c => sinContacto(c) ? '<span class="pill warn">Sin contacto</span>' : '';
+const colOfStage = k => k==='observ'?'contrato_env':k==='sii_rech'?'sii_c':k;
 const sinFacturar = () => S.clients.filter(c=>c.stage==='aprobado'||c.stage==='firma_doc');
 const listoDesde = c => (c.stage==='firma_doc'?'Documentación enviada el ':'Aprobada el ')+fdate(last(c).f);
 const atrasados = () => S.clients.filter(isLate).sort((a,b)=>daysIn(b)-daysIn(a));
@@ -318,7 +331,7 @@ V.cliente = (id) => {
       <section class="card"><div class="hd"><h2>Observaciones</h2><span class="sub">lo que conviene recordar de este cliente</span><span class="sp"></span>${S.obsEdit===c.id?'':`<button class="btn sm" data-act="obsedit" data-id="${c.id}">${ico('edit','style="width:14px;height:14px"')}${c.obs?'Editar':'Agregar'}</button>`}</div>
         <div class="bd">${S.obsEdit===c.id?`<div style="display:flex;flex-direction:column;gap:8px"><textarea class="inp" id="obs-edit" aria-label="Observaciones" style="min-height:96px" placeholder="Ej.: Prefiere que lo contacten por WhatsApp. Paga siempre a fin de mes. El contador es quien firma.">${esc(c.obs||'')}</textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-act="obscancel" data-id="${c.id}">Cancelar</button><button class="btn sm pri" data-act="obssave" data-id="${c.id}">Guardar</button></div></div>`
           :c.obs?`<div style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(c.obs)}</div>${c.obsF?`<div style="font-size:12px;color:var(--faint);margin-top:6px">Actualizado el ${fdate(c.obsF)}</div>`:''}`:`<div style="color:var(--muted);font-size:13px">Sin observaciones. A diferencia de la bitácora, aquí va un texto fijo que siempre se ve al abrir la ficha.</div>`}</div></section>
-      <section class="card"><div class="hd"><h2>Etapas</h2><span class="sub">${c.tipo==='D'?'Historial':'Paso '+(Math.max(ci,0)+1)+' de '+order.filter(k=>!LOOPS.includes(k)).length}</span><span class="sp"></span>${c.tipo!=='D'?`<label for="setst" style="font-size:12.5px;color:var(--muted)" class="hide-sm">Cambiar etapa</label><select class="inp" id="setst" aria-label="Cambiar etapa" data-setstage="${c.id}" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">${'Cambiar etapa…'}</option>${order.filter(k=>k!==c.stage).map(k=>`<option value="${k}">${esc(SHORT[k])}</option>`).join('')}</select>`:''}</div>
+      <section class="card"><div class="hd"><h2>Etapas</h2><span class="sub">${c.tipo==='D'?'Historial':'Paso '+(Math.max(order.filter(k=>!LOOPS.includes(k)).indexOf(colOfStage(c.stage)),0)+1)+' de '+order.filter(k=>!LOOPS.includes(k)).length}</span><span class="sp"></span>${c.tipo!=='D'?`<label for="setst" style="font-size:12.5px;color:var(--muted)" class="hide-sm">Cambiar etapa</label><select class="inp" id="setst" aria-label="Cambiar etapa" data-setstage="${c.id}" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">${'Cambiar etapa…'}</option>${order.filter(k=>k!==c.stage).map(k=>`<option value="${k}">${esc(SHORT[k])}</option>`).join('')}</select>`:''}</div>
         ${c.tipo!=='D'?`<div class="steps-h" style="padding-top:12px">${order.filter(k=>!LOOPS.includes(k)).map(k=>{const j=order.indexOf(k);const cj=order.indexOf(c.stage);return `<span class="${j<cj||ST[c.stage].fin?'d':j===cj?'c':''}"></span>`}).join('')}</div>`:''}
         ${timeline(c)}</section>
       <section class="card"><div class="hd"><h2>Bitácora</h2><span class="sub">notas con fecha, para no buscar en el correo</span></div><div class="bd" style="display:flex;flex-direction:column;gap:10px">
@@ -888,6 +901,7 @@ async function loadData(){
     await flush();
     const {clients,settings}=await api.loadAll();
     S.clients=clients.map(normClient);
+    S.clients.filter(c=>c._mig).forEach(c=>{ delete c._mig; save(c); });
     S.set=Object.assign(JSON.parse(JSON.stringify(DEF_SETTINGS)),settings||{});
     S.loaded=true; S.loadErr=null; render();
     if(!subscribed){ subscribed=true; api.subscribe(onRemoteClient,onRemoteSettings); }
