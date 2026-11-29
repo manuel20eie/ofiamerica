@@ -54,6 +54,7 @@ const ST = {
   observ:{l:'Observaciones del cliente',w:'ofi'},
   firma_cli:{l:'Firmado por el cliente',w:'ofi'},
   firma_ofi:{l:'Firmado por OfiAmérica',w:'ofi'},
+  firma_doc:{l:'Firmado por OfiAmérica y documentación enviada',w:'ofi'},
   doc_env:{l:'Documentación enviada · trámite en el SII',w:'sii'},
   aprobado:{l:'Dirección aprobada por el SII',w:'ofi'},
   facturado:{l:'Facturado · caso cerrado',w:null,fin:true},
@@ -69,14 +70,17 @@ const ST = {
   notificado:{l:'Cliente notificado · caso cerrado',w:null,fin:true},
   baja:{l:'Baja registrada',w:null,fin:true}
 };
-const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',sii_c:'Esperando SII',sii_rech:'Rechazo SII',cambiado:'Aprobado SII',notificado:'Notificado',baja:'Baja'};
+const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',firma_doc:'Por facturar',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',sii_c:'Esperando SII',sii_rech:'Rechazo SII',cambiado:'Aprobado SII',notificado:'Notificado',baja:'Baja'};
 const stLabel = k => k==='cambiado' ? 'SII aprobó el cambio a '+S.set.nuevaDir : (ST[k]?ST[k].l:k);
-const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
+const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','facturado'];
+// Camino anterior del caso A (con pasos del SII): solo para clientes que ya iban en él.
+const ORDER_A_OLD = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
+const OLD_KEYS = ['firma_ofi','doc_env','aprobado'];
 const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','sii_c','sii_rech','cambiado','notificado'];
 const LOOPS = ['observ','sii_rech'];
 const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>!LOOPS.includes(k)&&k!=='facturado');
-const orderFor = c => c.tipo==='A'?ORDER_A:c.tipo==='B'?ORDER_B:ORDER_C;
+const orderFor = c => c.tipo==='A'?((c.hist||[]).some(h=>OLD_KEYS.includes(h.k))?ORDER_A_OLD:ORDER_A):c.tipo==='B'?ORDER_B:ORDER_C;
 const ACTIONS = {
   transf: c => c.tipo==='B' ? [{l:'Esperar que constituya la empresa',to:'esp_empresa'}] : [{l:'Envié el correo pidiendo los datos',to:'sol_datos'}],
   esp_empresa: () => [{l:'La empresa ya existe: ingresar RUT',to:'sol_datos',modal:'rut'}],
@@ -84,7 +88,8 @@ const ACTIONS = {
   datos_ok: () => [{l:'Envié el contrato con los pasos para firmar',to:'contrato_env'}],
   contrato_env: () => [{l:'El cliente firmó',to:'firma_cli'},{l:'El cliente envió observaciones',to:'observ',sec:true}],
   observ: () => [{l:'Corregí y reenvié el contrato',to:'contrato_env'}],
-  firma_cli: () => [{l:'Firmé por OfiAmérica',to:'firma_ofi'}],
+  firma_cli: c => c.tipo==='A' ? [{l:'Firmé por OfiAmérica y envié la documentación',to:'firma_doc'}] : [{l:'Firmé por OfiAmérica',to:'firma_ofi'}],
+  firma_doc: () => [{l:'Registrar factura',to:'facturado',modal:'factura'}],
   firma_ofi: () => [{l:'Envié la documentación complementaria',to:'doc_env'}],
   doc_env: () => [{l:'El SII aprobó la dirección',to:'aprobado'}],
   aprobado: () => [{l:'Registrar factura',to:'facturado',modal:'factura'}],
@@ -146,7 +151,8 @@ const DATOS_CONTRATO = [['razon','Razón social'],['rut','RUT de la empresa'],['
 const faltan = c => DATOS_CONTRATO.filter(([k])=>!c[k] || (k==='razon'&&String(c.razon).startsWith('Por constituir'))).map(([,l])=>l);
 const datosPill = c => { const f=faltan(c); return f.length? `<span class="pill warn" title="Faltan: ${esc(f.join(', '))}">Datos de contrato: faltan ${f.length}</span>` : '<span class="pill ok">Datos de contrato completos</span>'; };
 const contactoPill = c => sinContacto(c) ? '<span class="pill warn">Sin contacto</span>' : '';
-const sinFacturar = () => S.clients.filter(c=>c.stage==='aprobado');
+const sinFacturar = () => S.clients.filter(c=>c.stage==='aprobado'||c.stage==='firma_doc');
+const listoDesde = c => (c.stage==='firma_doc'?'Documentación enviada el ':'Aprobada el ')+fdate(last(c).f);
 const atrasados = () => S.clients.filter(isLate).sort((a,b)=>daysIn(b)-daysIn(a));
 const activos = () => S.clients.filter(c=>!isFin(c) && c.stage!=='por_contactar');
 const stageAt = (c,d) => { let s=null; for(const h of c.hist){ if(h.f<=d) s=h.k; } return s; };
@@ -195,7 +201,7 @@ V.inicio = () => {
     <a class="kpi" href="#tablero"><span class="l">Casos en curso</span><span class="v">${activos().length}</span><span class="n">sin contar los ${pend} por contactar</span></a>
     <a class="kpi ${at.length?'bad':''}" href="#tablero-atrasados"><span class="l">Atrasados</span><span class="v">${at.length}</span><span class="n">más de ${P} días sin moverse</span></a>
     <a class="kpi warn" href="#tablero"><span class="l">Por firmar</span><span class="v">${pf.length}</span><span class="n">contrato enviado</span></a>
-    <a class="kpi ${sf.length?'warn':''}" href="#facturacion"><span class="l">Aprobados sin facturar</span><span class="v">${sf.length}</span><span class="n">dirección ya aprobada</span></a>
+    <a class="kpi ${sf.length?'warn':''}" href="#facturacion"><span class="l">Pendientes de facturar</span><span class="v">${sf.length}</span><span class="n">listos para facturar</span></a>
     <a class="kpi" href="#contratos-porv"><span class="l">Contratos por vencer</span><span class="v">${pv.length}</span><span class="n">en ${S.set.anticipo} días o menos</span></a>
     <a class="kpi ${paL.some(c=>paDias(curK(c))>P)?'bad':''}" href="#contratos-pa"><span class="l">PA pendientes</span><span class="v">${paL.length}</span><span class="n">${paL.filter(c=>paDias(curK(c))>P).length} con más de ${P} días</span></a>
   </div>
@@ -210,8 +216,8 @@ V.inicio = () => {
     <section class="card"><div class="hd">${ico('alert','style="color:var(--bad)"')}<h2>Atrasados</h2><span class="sub">del más antiguo al más reciente</span><span class="sp"></span><a class="link" href="#tablero-atrasados">Ver todos</a></div>
       <div class="list">${at.slice(0,7).map(c=>`<div class="row" data-go="cliente-${c.id}" style="cursor:pointer">${tchip(c.tipo)}<div class="main-t"><div class="t">${esc(nombre(c))}</div><div class="s">${esc(stLabel(c.stage))}</div></div><div class="r"><span class="hide-sm">${whoPill(c)}</span>${daysPill(c)}<button class="btn sm" data-act="quick" data-id="${c.id}">Avanzar</button></div></div>`).join('')||'<div class="empty">No hay casos atrasados.</div>'}</div></section>
     <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
-      <section class="card"><div class="hd">${ico('invoice','style="color:var(--warn)"')}<h2>Aprobados sin facturar</h2><span class="sp"></span><a class="link" href="#facturacion">Ir a facturación</a></div>
-        <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">Aprobada el ${fdate(last(c).f)} · ${clp(c.monto)}</div></a><div class="r"><button class="btn sm pri" data-act="factura" data-id="${c.id}">Facturar</button></div></div>`).join('')||'<div class="empty">Todo lo aprobado está facturado.</div>'}</div></section>
+      <section class="card"><div class="hd">${ico('invoice','style="color:var(--warn)"')}<h2>Pendientes de facturar</h2><span class="sp"></span><a class="link" href="#facturacion">Ir a facturación</a></div>
+        <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">${listoDesde(c)} · ${clp(c.monto)}</div></a><div class="r"><button class="btn sm pri" data-act="factura" data-id="${c.id}">Facturar</button></div></div>`).join('')||'<div class="empty">No hay casos pendientes de facturar.</div>'}</div></section>
       <section class="card"><div class="hd">${ico('cal','style="color:var(--accent)"')}<h2>Contratos por vencer</h2><span class="sp"></span><a class="link" href="#contratos-porv">Ver todos</a></div>
         <div class="list">${pv.slice(0,4).map(c=>clientRow(c,`<span class="pill ${diasVence(c)<=14?'warn':''}">Vence en ${diasVence(c)} d</span>`)).join('')||'<div class="empty">Ningún contrato vence pronto.</div>'}</div></section>
       <section class="card"><div class="hd">${ico('lock','style="color:var(--bad)"')}<h2>Petición Administrativa al SII</h2><span class="sp"></span><a class="link" href="#contratos-pa">Ver todas</a></div>
@@ -226,7 +232,7 @@ V.inicio = () => {
 
 V.tablero = (onlyLate) => {
   const set=S.boardSet; const f=S.boardFilter||(onlyLate?'late':'all');
-  const order = set==='AB'?ORDER_B.filter(k=>!LOOPS.includes(k)):set==='C'?ORDER_C.filter(k=>!LOOPS.includes(k)):['baja'];
+  const order = set==='AB'?[...ORDER_B.slice(0,ORDER_B.indexOf('firma_ofi')),'firma_doc',...ORDER_B.slice(ORDER_B.indexOf('firma_ofi'))].filter(k=>!LOOPS.includes(k)):set==='C'?ORDER_C.filter(k=>!LOOPS.includes(k)):['baja'];
   let cs = S.clients.filter(c=> set==='AB'?(c.tipo==='A'||c.tipo==='B'):set==='C'?c.tipo==='C':c.tipo==='D');
   if(S.boardTipo && set==='AB') cs=cs.filter(c=>c.tipo===S.boardTipo);
   if(f==='late') cs=cs.filter(isLate); else if(f==='ofi') cs=cs.filter(c=>waitOf(c)==='ofi'); else if(f==='cli') cs=cs.filter(c=>waitOf(c)==='cli'||waitOf(c)==='sii');
@@ -292,7 +298,7 @@ V.cliente = (id) => {
      ${c.stage==='datos_ok'||c.stage==='sol_datos'?(faltan(c).length?`<div class="lock">${ico('alert')}<span><b>Datos de contrato incompletos.</b> Faltan: ${esc(faltan(c).join(', '))}. <a class="link" href="#editar-${c.id}">Completar</a></span></div>`:'<div class="note"><b>Datos de contrato completos.</b> Ya puedes redactar el contrato.</div>'):''}
      ${c.stage==='sii_c'?`<div class="note">El SII tiene 3 días para aprobar o rechazar. Si pasan más de ${S.set.plazo} días sin respuesta, el caso aparece en <b>Atrasados</b>.</div>`:''}
      ${c.stage==='sii_rech'?'<div class="note">Revisa el motivo del rechazo en la bitácora, corrige y vuelve a enviar la solicitud al SII.</div>':''}
-     ${c.stage==='doc_env'?'<div class="note">El trámite ante el SII lo hace el cliente. Marca la aprobación cuando te avise; desde ahí aparecerá en <b>Aprobados sin facturar</b>.</div>':''}
+     ${c.stage==='doc_env'?'<div class="note">El trámite ante el SII lo hace el cliente. Marca la aprobación cuando te avise; desde ahí aparecerá en <b>Pendientes de facturar</b>.</div>':''}
      </div></section>`;
   const dv=diasVence(c);
   const malas=[]; const chk=(v,l)=>{ if(v && !okDate(v)) malas.push(l); };
@@ -394,8 +400,8 @@ V.editar = id => byId(id) ? clientForm(byId(id)) : V.cliente(id);
 V.facturacion = () => {
   const sf=sinFacturar(); const fs=S.clients.filter(c=>c.factura).sort((a,b)=>b.factura.f.localeCompare(a.factura.f));
   return top('Facturación') + `<div class="content">
-  <section class="card"><div class="hd">${ico('alert','style="color:var(--warn)"')}<h2>Aprobados sin facturar</h2><span class="sub">casos A y B con la dirección aprobada por el SII</span></div>
-    <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">Aprobada el ${fdate(last(c).f)} · hace ${daysIn(c)} d · ${esc(c.plan||c.periodo)}</div></a><div class="r"><span class="num hide-sm">${clp(c.monto)}</span><button class="btn sm pri" data-act="factura" data-id="${c.id}">Registrar factura</button></div></div>`).join('')||'<div class="empty">No hay aprobados pendientes de factura.</div>'}</div></section>
+  <section class="card"><div class="hd">${ico('alert','style="color:var(--warn)"')}<h2>Pendientes de facturar</h2><span class="sub">casos A con documentación enviada y B con dirección aprobada</span></div>
+    <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">${listoDesde(c)} · hace ${daysIn(c)} d · ${esc(c.plan||c.periodo)}</div></a><div class="r"><span class="num hide-sm">${clp(c.monto)}</span><button class="btn sm pri" data-act="factura" data-id="${c.id}">Registrar factura</button></div></div>`).join('')||'<div class="empty">No hay casos pendientes de facturar.</div>'}</div></section>
   <section class="card"><div class="hd"><h2>Facturas registradas</h2><span class="sp"></span><button class="btn sm" data-act="export" data-what="facturas">${ico('dl')}Exportar</button></div>
     <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Cliente</th><th>N°</th><th>Fecha</th><th style="text-align:right">Monto</th></tr></thead><tbody>
     ${fs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">Caso ${c.tipo}</div></td><td class="mono">${esc(c.factura.num)}</td><td class="hide-sm">${fdate(c.factura.f)}</td><td class="num" style="text-align:right">${clp(c.factura.monto)}</td></tr>`).join('')||'<tr><td colspan="4"><div class="empty">Aún no hay facturas registradas.</div></td></tr>'}</tbody></table></div></section>
@@ -510,7 +516,7 @@ V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px"
     <div class="row"><div class="main-t"><div class="t">Cerrar sesión</div><div class="s">${MODE==='local'?'Modo local de prueba: los datos quedan solo en este equipo':'Los datos quedan guardados en la nube'}</div></div><div class="r"><button class="btn sm" data-act="logout">${ico('out')}Salir</button></div></div></div></section></div>`;
 
 V.mas = () => top('Más') + `<div class="content"><section class="card"><div class="list">
-  ${[['facturacion','invoice','Facturación','Aprobados sin facturar y facturas'],['contratos','cal','Contratos','Vencimientos, renovaciones y Petición Administrativa'],['reporte','report','Reporte mensual','Cerrados, por firmar, ingreso del mes'],['tablero','board','Tablero de seguimiento','Clientes por etapa'],['ajustes','gear','Ajustes','Apariencia, alertas, cuenta, respaldo']].map(([h,i,t,s])=>`<a class="row" href="#${h}">${ico(i,'style="color:var(--accent)"')}<div class="main-t"><div class="t">${t}</div>${s?`<div class="s">${s}</div>`:''}</div></a>`).join('')}
+  ${[['facturacion','invoice','Facturación','Pendientes de facturar y facturas'],['contratos','cal','Contratos','Vencimientos, renovaciones y Petición Administrativa'],['reporte','report','Reporte mensual','Cerrados, por firmar, ingreso del mes'],['tablero','board','Tablero de seguimiento','Clientes por etapa'],['ajustes','gear','Ajustes','Apariencia, alertas, cuenta, respaldo']].map(([h,i,t,s])=>`<a class="row" href="#${h}">${ico(i,'style="color:var(--accent)"')}<div class="main-t"><div class="t">${t}</div>${s?`<div class="s">${s}</div>`:''}</div></a>`).join('')}
   <button class="row" data-act="logout" style="width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left">${ico('out','style="color:var(--accent)"')}<div class="main-t"><div class="t">Cerrar sesión</div></div></button>
   </div></section></div>`;
 
