@@ -355,12 +355,12 @@ V.cliente = (id) => {
 function clientForm(c){
   const n=!c; const per0='Anual';
   c=c||{tipo:S.newTipo||'A',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',plan:'',monto:montoDe(per0),periodo:per0,transf:{f:TODAY_ISO,ref:''},enlace:'',obs:''};
-  const t=c.tipo; const tc=(v)=>`<button type="button" class="card" data-ntipo="${v}" style="text-align:left;padding:12px;display:flex;gap:10px;align-items:flex-start;${t===v?'border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)':''}" aria-pressed="${t===v}" ${!n?'disabled':''}>${tchip(v)}<span><b style="display:block">${TIPO[v]}</b><span style="color:var(--muted);font-size:12.5px">${{A:'Ya tiene empresa y otra dirección; se pasa a OfiAmérica.',B:'Paga para formalizar su empresa con nuestra dirección desde el día 1.',C:'Ya es cliente y acepta la nueva dirección.',D:'No acepta el cambio o no renueva.'}[v]}</span></span></button>`;
+  const t0=c.tipo; const t=(!n&&S.editTipo&&S.editTipo.id===c.id)?S.editTipo.t:c.tipo; const lockT=!n&&(t0==='D'); const tc=(v)=>`<button type="button" class="card" data-ntipo="${v}" style="text-align:left;padding:12px;display:flex;gap:10px;align-items:flex-start;${t===v?'border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)':''}" aria-pressed="${t===v}" ${lockT||(!n&&v==='D'&&t0!=='D')?'disabled':''}>${tchip(v)}<span><b style="display:block">${TIPO[v]}</b><span style="color:var(--muted);font-size:12.5px">${{A:'Ya tiene empresa y otra dirección; se pasa a OfiAmérica.',B:'Paga para formalizar su empresa con nuestra dirección desde el día 1.',C:'Ya es cliente y acepta la nueva dirección.',D:'No acepta el cambio o no renueva.'}[v]}</span></span></button>`;
   const f=(id,l,val,req,o={})=>`<div class="field ${o.full?'full':''}"><label for="f-${id}">${l}${req?' <span class="req">*</span>':''}</label>${o.sel?`<select class="inp" id="f-${id}">${o.sel.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>`:`<input class="inp ${o.mono?'mono':''}" id="f-${id}" type="${o.type||'text'}" value="${esc(val)}" ${o.ph?`placeholder="${o.ph}"`:''} ${o.im?`inputmode="${o.im}"`:''} ${o.ac?`autocomplete="${o.ac}"`:'autocomplete="off"'}>`}${o.hint?`<span class="hint">${o.hint}</span>`:''}</div>`;
   return top(n?'Nuevo cliente':'Editar datos','',true)+`<div class="content" style="max-width:860px">
   <form id="cform" data-id="${n?'':c.id}" style="display:flex;flex-direction:column;gap:20px" novalidate>
     <section class="card"><div class="hd"><h2>Tipo de caso</h2><span class="sub">define las etapas que seguirá</span></div><div class="bd"><div class="g2" style="gap:10px">${tc('A')}${tc('B')}${tc('C')}${n?'':tc('D')}</div>
-      ${n?`<p class="note" style="margin:10px 0 0">Usa C para un cliente que ya tienes: queda "Por contactar" en Cambio de dirección a ${esc(S.set.nuevaDir)}. Si después no acepta o no renueva, pasa al caso D desde su ficha.</p>`:'<p class="note" style="margin:10px 0 0">El tipo cambia solo al registrar una baja. Aquí se muestra como referencia.</p>'}</div></section>
+      ${n?`<p class="note" style="margin:10px 0 0">Usa C para un cliente que ya tienes: queda "Por contactar" en Cambio de dirección a ${esc(S.set.nuevaDir)}. Si después no acepta o no renueva, pasa al caso D desde su ficha.</p>`:(lockT?'<p class="note" style="margin:10px 0 0">Es un caso D (baja). Para volver atrás usa "Deshacer último paso" en la ficha.</p>':`<p class="note" style="margin:10px 0 0">Puedes cambiar el tipo si lo registraste mal (A, B o C). Para pasarlo a D usa "No acepta" o "No renueva" en la ficha.${t!==t0?' <b>Al guardar, el cliente pasa al flujo del caso '+t+' en la etapa que elijas abajo.</b>':''}</p>`)}</div></section>
     ${n?'':`<div>${datosPill(c)}</div>`}
     <section class="card"><div class="hd"><h2>Empresa</h2></div><div class="bd fgrid">
       ${f('razon','Razón social',c.razon,true,{ph:t==='B'?'Si aún no existe: "Por constituir · nombre"':''})}${f('rut','RUT de la empresa',c.rut,false,{mono:true,ph:'76.123.456-7',hint:t==='B'?'Queda vacío hasta que la empresa exista.':'Se valida el dígito verificador.'})}
@@ -379,7 +379,7 @@ function clientForm(c){
       ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Cliente desde (fecha del contrato original)',c.clienteDesde||'',false,{type:'date',hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
       ${t==='A'||t==='B'?f('tf','Fecha de la transferencia',c.transf?c.transf.f:'',false,{type:'date'})+f('tr','Referencia de la transferencia',c.transf?c.transf.ref:'',false,{mono:true,ph:'TEF 000000'}):''}
       ${f('enlace','Enlace a la carpeta del contrato firmado',c.enlace||'',false,{full:true,type:'text',im:'url',ph:'https://www.dropbox.com/...',hint:'Opcional. Pega el enlace de Dropbox o Drive, o escribe la ubicación de la carpeta.'})}</div></section>
-    ${n?`<section class="card"><div class="hd"><h2>¿En qué etapa está?</h2><span class="sub">para casos que ya venían avanzados</span></div><div class="bd fgrid">
+    ${n||t!==t0?`<section class="card"${!n?' style="border-color:var(--accent)"':''}><div class="hd"><h2>${n?'¿En qué etapa está?':'¿En qué etapa queda con el caso '+t+'?'}</h2><span class="sub">${n?'para casos que ya venían avanzados':'los pasos anteriores quedan marcados como hechos'}</span></div><div class="bd fgrid">
       <div class="field"><label for="f-etapa">Etapa actual</label><select class="inp" id="f-etapa">${startStages(t).map((k,i)=>`<option value="${k}" ${i===0?'selected':''}>${esc(stLabel(k))}</option>`).join('')}</select><span class="hint">${t==='C'?'Si ya aceptó o ya firmó, elige esa etapa: los pasos anteriores quedan marcados como hechos.':'Déjalo en la primera etapa si el caso recién empieza.'}</span></div>
       ${f('etapaf','Desde qué fecha está en esa etapa',TODAY_ISO,false,{type:'date'})}</div></section>`:''}
     <section class="card"><div class="hd"><h2>Observaciones</h2><span class="sub">opcional</span></div><div class="bd"><div class="field"><label for="f-obs">Observaciones del cliente</label><textarea class="inp" id="f-obs" style="min-height:80px" placeholder="Ej.: Prefiere que lo contacten por WhatsApp.">${esc(c.obs||'')}</textarea><span class="hint">Texto fijo que se ve en la ficha. Los avances con fecha van en la bitácora.</span></div></div></section>
@@ -574,7 +574,7 @@ function render(keepScroll){
   const mn=document.getElementById('main'); if(mn) mn.scrollTop=scroll;
   prevHash=h; S.stale=false;
 }
-window.addEventListener('hashchange',()=>{ if(/access_token|error_description/.test(location.hash)) return; S.editDate=null; S.obsEdit=null; S.advDate=null; closeLayers(); render(false); });
+window.addEventListener('hashchange',()=>{ if(/access_token|error_description/.test(location.hash)) return; S.editDate=null; S.obsEdit=null; S.advDate=null; S.editTipo=null; closeLayers(); render(false); });
 
 /* ---------- Modales y avisos ---------- */
 const closeLayers = () => document.querySelectorAll('.layer').forEach(l=>l.remove());
@@ -746,7 +746,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.rgrp!==undefined){ S.rgrp=b.dataset.rgrp; render(true); return; }
   if(b.dataset.kfilter!==undefined){ S.kfilter=b.dataset.kfilter; S.kmore=false; render(true); return; }
   if(b.dataset.csin){ S.csin=!S.csin; render(true); return; }
-  if(b.dataset.ntipo){ if(b.disabled) return; keepForm(()=>{ S.newTipo=b.dataset.ntipo; }); return; }
+  if(b.dataset.ntipo){ if(b.disabled) return; const fid=(document.getElementById('cform')||{dataset:{}}).dataset.id; keepForm(()=>{ if(fid) S.editTipo={id:fid,t:b.dataset.ntipo}; else S.newTipo=b.dataset.ntipo; }); return; }
   const act=b.dataset.act; const c=b.dataset.id?byId(b.dataset.id):null;
   if(b.dataset.id && !c && act!=='delclient') { toast('Este cliente ya no existe.'); return; }
   if(act==='back'){ e.preventDefault(); if(history.length>1) history.back(); else location.hash='#inicio'; }
@@ -836,6 +836,16 @@ document.addEventListener('submit',e=>{
   const data={razon:g('razon'),fantasia:g('fantasia'),giro:g('giro'),rut:r,rep:g('rep'),repRut:rr,repDir:g('repdir'),repComuna:g('repcom'),repEC:g('repec'),repOficio:g('repof'),contacto:g('contacto'),email:em,tel:g('tel'),plan:'Oficina virtual '+per.toLowerCase(),monto:Number(g('monto'))||montoDe(per),periodo:per,obs:g('obs'),enlace:enl};
   if(document.getElementById('f-dir')) data.dirAnt=g('dir');
   if(document.getElementById('f-desde')){ const d=g('desde'); if(d && d>TODAY_ISO) return fail('La fecha "Cliente desde" no puede ser futura.'); data.clienteDesde=d; }
+  if(existing && S.editTipo && S.editTipo.id===id && S.editTipo.t!==existing.tipo && existing.tipo!=='D'){
+    const nt=S.editTipo.t, ord=startStages(nt); const et=ord.includes(g('etapa'))?g('etapa'):ord[0]; const ef=g('etapaf')||TODAY_ISO;
+    if(ef>TODAY_ISO) return fail('La fecha de la etapa no puede ser futura.');
+    const antes='caso '+existing.tipo+', etapa "'+stLabel(existing.stage)+'"';
+    existing.hist=[{k:ord[0],f:ef}]; for(let i=1;i<=ord.indexOf(et);i++) existing.hist.push({k:ord[i],f:ef});
+    existing.stage=et; existing.tipo=nt; existing.origen=nt==='C'?'existente':'nuevo'; existing.clave=ord.includes('clave')&&ord.indexOf(et)>=ord.indexOf('clave');
+    if(nt==='C'){ existing.transf=null; existing.factura=existing.factura||null; }
+    note(existing,TODAY_ISO,'Tipo de caso cambiado: antes '+antes+'; ahora caso '+nt+', etapa "'+stLabel(et)+'".');
+    S.editTipo=null;
+  }
   if(existing){ if(existing.obs!==data.obs) data.obsF=TODAY_ISO; Object.assign(existing,data); if(document.getElementById('f-tf')) existing.transf={f:g('tf'),ref:g('tr')}; save(existing); location.hash='#cliente-'+id; toast('Datos guardados'); return; }
   if(data.obs) data.obsF=TODAY_ISO;
   const f=g('tf')||TODAY_ISO;
