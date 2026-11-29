@@ -76,11 +76,13 @@ const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_
 // Camino anterior del caso A (con pasos del SII): solo para clientes que ya iban en él.
 const ORDER_A_OLD = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const OLD_KEYS = ['firma_ofi','doc_env','aprobado'];
-const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
+const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','facturado'];
+const ORDER_B_OLD = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','sii_c','sii_rech','cambiado','notificado'];
 const LOOPS = ['observ','sii_rech'];
 const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>!LOOPS.includes(k)&&k!=='facturado');
-const orderFor = c => c.tipo==='A'?((c.hist||[]).some(h=>OLD_KEYS.includes(h.k))?ORDER_A_OLD:ORDER_A):c.tipo==='B'?ORDER_B:ORDER_C;
+const isOld = c => (c.hist||[]).some(h=>OLD_KEYS.includes(h.k));
+const orderFor = c => c.tipo==='A'?(isOld(c)?ORDER_A_OLD:ORDER_A):c.tipo==='B'?(isOld(c)?ORDER_B_OLD:ORDER_B):ORDER_C;
 const ACTIONS = {
   transf: c => c.tipo==='B' ? [{l:'Esperar que constituya la empresa',to:'esp_empresa'}] : [{l:'Envié el correo pidiendo los datos',to:'sol_datos'}],
   esp_empresa: () => [{l:'La empresa ya existe: ingresar RUT',to:'sol_datos',modal:'rut'}],
@@ -88,7 +90,7 @@ const ACTIONS = {
   datos_ok: () => [{l:'Envié el contrato con los pasos para firmar',to:'contrato_env'}],
   contrato_env: () => [{l:'El cliente firmó',to:'firma_cli'},{l:'El cliente envió observaciones',to:'observ',sec:true}],
   observ: () => [{l:'Corregí y reenvié el contrato',to:'contrato_env'}],
-  firma_cli: c => c.tipo==='A' ? [{l:'Firmé por OfiAmérica y envié la documentación',to:'firma_doc'}] : [{l:'Firmé por OfiAmérica',to:'firma_ofi'}],
+  firma_cli: c => (c.tipo==='A'||c.tipo==='B') ? [{l:'Firmé por OfiAmérica y envié la documentación',to:'firma_doc'}] : [{l:'Firmé por OfiAmérica',to:'firma_ofi'}],
   firma_doc: () => [{l:'Registrar factura',to:'facturado',modal:'factura'}],
   firma_ofi: () => [{l:'Envié la documentación complementaria',to:'doc_env'}],
   doc_env: () => [{l:'El SII aprobó la dirección',to:'aprobado'}],
@@ -232,7 +234,7 @@ V.inicio = () => {
 
 V.tablero = (onlyLate) => {
   const set=S.boardSet; const f=S.boardFilter||(onlyLate?'late':'all');
-  const order = set==='AB'?[...ORDER_B.slice(0,ORDER_B.indexOf('firma_ofi')),'firma_doc',...ORDER_B.slice(ORDER_B.indexOf('firma_ofi'))].filter(k=>!LOOPS.includes(k)):set==='C'?ORDER_C.filter(k=>!LOOPS.includes(k)):['baja'];
+  const order = set==='AB'?[...ORDER_B_OLD.slice(0,ORDER_B_OLD.indexOf('firma_ofi')),'firma_doc',...ORDER_B_OLD.slice(ORDER_B_OLD.indexOf('firma_ofi'))].filter(k=>!LOOPS.includes(k)):set==='C'?ORDER_C.filter(k=>!LOOPS.includes(k)):['baja'];
   let cs = S.clients.filter(c=> set==='AB'?(c.tipo==='A'||c.tipo==='B'):set==='C'?c.tipo==='C':c.tipo==='D');
   if(S.boardTipo && set==='AB') cs=cs.filter(c=>c.tipo===S.boardTipo);
   if(f==='late') cs=cs.filter(isLate); else if(f==='ofi') cs=cs.filter(c=>waitOf(c)==='ofi'); else if(f==='cli') cs=cs.filter(c=>waitOf(c)==='cli'||waitOf(c)==='sii');
@@ -400,7 +402,7 @@ V.editar = id => byId(id) ? clientForm(byId(id)) : V.cliente(id);
 V.facturacion = () => {
   const sf=sinFacturar(); const fs=S.clients.filter(c=>c.factura).sort((a,b)=>b.factura.f.localeCompare(a.factura.f));
   return top('Facturación') + `<div class="content">
-  <section class="card"><div class="hd">${ico('alert','style="color:var(--warn)"')}<h2>Pendientes de facturar</h2><span class="sub">casos A con documentación enviada y B con dirección aprobada</span></div>
+  <section class="card"><div class="hd">${ico('alert','style="color:var(--warn)"')}<h2>Pendientes de facturar</h2><span class="sub">casos A y B con la documentación enviada</span></div>
     <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">${listoDesde(c)} · hace ${daysIn(c)} d · ${esc(c.plan||c.periodo)}</div></a><div class="r"><span class="num hide-sm">${clp(c.monto)}</span><button class="btn sm pri" data-act="factura" data-id="${c.id}">Registrar factura</button></div></div>`).join('')||'<div class="empty">No hay casos pendientes de facturar.</div>'}</div></section>
   <section class="card"><div class="hd"><h2>Facturas registradas</h2><span class="sp"></span><button class="btn sm" data-act="export" data-what="facturas">${ico('dl')}Exportar</button></div>
     <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Cliente</th><th>N°</th><th>Fecha</th><th style="text-align:right">Monto</th></tr></thead><tbody>
