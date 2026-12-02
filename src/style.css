@@ -290,3 +290,7 @@ input[type=date].inp{min-width:0;-webkit-appearance:none;appearance:none;display
   .next .when .btn{display:inline-flex}
 }
 @media (max-width:760px){.toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+
+/* Texto visible solo en teléfono */
+.show-sm{display:none}
+@container app (max-width:760px){.show-sm{display:block}}
