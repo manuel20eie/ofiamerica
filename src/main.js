@@ -138,7 +138,7 @@ function normClient(c){
 }
 function normClient0(c){
   return Object.assign({tipo:'A',origen:'nuevo',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',clienteDesde:'',plan:'',monto:0,periodo:'Anual',transf:null,obs:'',obsF:'',enlace:'',hist:[{k:'transf',f:TODAY_ISO}],stage:'transf',notas:[],factura:null,baja:null,clave:false,contratos:[],susp:false},c,
-    {notas:Array.isArray(c.notas)?c.notas:[], contratos:Array.isArray(c.contratos)?c.contratos.map(k=>Object.assign({renov:[],pa:null,folio:'',monto:0},k)):[], hist:Array.isArray(c.hist)&&c.hist.length?c.hist:[{k:c.stage||'transf',f:TODAY_ISO}]});
+    {notas:Array.isArray(c.notas)?c.notas:[], pagos:Array.isArray(c.pagos)?c.pagos:[], contratos:Array.isArray(c.contratos)?c.contratos.map(k=>Object.assign({renov:[],pa:null,folio:'',monto:0},k)):[], hist:Array.isArray(c.hist)&&c.hist.length?c.hist:[{k:c.stage||'transf',f:TODAY_ISO}]});
 }
 const me = () => { if(!S.user) return ''; if(S.user.name) return S.user.name; const n=S.user.email.split('@')[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase()+n.slice(1); };
 const initials = () => { const n=me().trim(); if(!n) return '·'; const p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toUpperCase(); };
@@ -171,6 +171,15 @@ const venceTxt = c => { if(c.tipo==='D') return ''; const d=diasVence(c); if(d==
 const venceCls = c => { const d=diasVence(c); return d===null?'':d<0?'bad':d<=S.set.anticipo?'warn':'ok'; };
 const curK0 = c => c && Array.isArray(c.contratos) && c.contratos.length ? c.contratos[c.contratos.length-1] : null;
 const fAcepta = c => { if(!c) return ''; if(c.fAcepta) return c.fAcepta; const h=(c.hist||[]).find(x=>x.k==='acepta'); return h?h.f:''; };
+// Historial de pagos: pago inicial, renovaciones y otros pagos registrados a mano.
+function pagosOf(c){
+  const out=[];
+  if(c.factura) out.push({f:(c.transf&&c.transf.f)||c.factura.f,concepto:'Pago inicial'+(c.transf&&c.transf.ref?' · transferencia '+c.transf.ref:''),folio:c.factura.num,monto:Number(c.factura.monto)||0});
+  else if(c.transf&&c.transf.f) out.push({f:c.transf.f,concepto:'Pago inicial'+(c.transf.ref?' · transferencia '+c.transf.ref:''),folio:'',monto:null});
+  (c.contratos||[]).forEach((k,ki)=>(k.renov||[]).forEach((rv,ri)=>out.push({f:rv.f,concepto:'Renovación'+((c.contratos.length>1)?' del contrato '+(ki+1):'')+' · hasta el '+fdate(rv.venc),folio:rv.folio||'',monto:Number(rv.monto)||0})));
+  (c.pagos||[]).forEach((pg,i)=>out.push({f:pg.f,concepto:pg.concepto||'Otro pago',folio:pg.folio||'',monto:Number(pg.monto)||0,nota:pg.nota||'',i}));
+  return out.sort((a,b)=>(b.f||'').localeCompare(a.f||''));
+}
 const porVencer = c => c.tipo!=='D' && cStat(c)==='porv';
 const sinContacto = c => !c.email && !c.tel;
 const paDias = k => diffDays(k.pa.pend, TODAY_ISO);
@@ -375,6 +384,10 @@ V.cliente = (id) => {
           ${s==='venc'&&ki===c.contratos.length-1?`<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm danger" data-act="papend" data-id="${c.id}">No renueva: iniciar Petición Administrativa</button></div>`:''}
           ${s==='pa'&&ki===c.contratos.length-1?`<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-act="paenv" data-id="${c.id}">Envié la PA al SII</button></div>`:''}
         </div>`}).join(''):`<div class="bd" style="color:var(--muted);font-size:13px">${c.tipo==='A'||c.tipo==='B'?'El contrato se crea al registrar la factura: esa fecha es su inicio y desde ahí se calcula el vencimiento.':'Agrega el contrato actual para calcular su vencimiento.'}</div>`}</section>
+      ${c.tipo!=='D'||pagosOf(c).length?(()=>{ const ps=pagosOf(c); const tot=ps.reduce((a,x)=>a+(x.monto||0),0); const k=curK(c); return `<section class="card"><div class="hd"><h2>Historial de pagos</h2><span class="sub">${ps.length?ps.length+' '+(ps.length===1?'pago':'pagos')+' · '+clp(tot):'sin pagos'}</span></div>
+        ${ps.length?`<div class="list">${ps.map(x=>`<div class="row"><div class="main-t"><div class="t">${esc(x.concepto)}</div><div class="s">${fdate(x.f)}${x.folio?' · factura N° '+esc(x.folio):''}${x.nota?' · '+esc(x.nota):''}</div></div><div class="r"><span class="num">${x.monto===null?'—':clp(x.monto)}</span>${x.i!==undefined?`<button class="btn sm ghost" data-act="delpago" data-id="${c.id}" data-i="${x.i}" aria-label="Eliminar pago">${ico('trash','style="width:14px;height:14px"')}</button>`:''}</div></div>`).join('')}</div>`:`<div class="bd" style="color:var(--muted);font-size:13px">Aún no hay pagos registrados.</div>`}
+        <div class="bd" style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line)">${k?`<button class="btn sm pri" data-act="renovar" data-id="${c.id}" data-k="${c.contratos.length-1}">Registrar pago de renovación</button>`:''}<button class="btn sm" data-act="pago" data-id="${c.id}">${ico('plus','style="width:14px;height:14px"')}Registrar otro pago</button></div>
+        ${k?'':`<div class="bd" style="padding-top:0;color:var(--muted);font-size:12.5px">Para registrar una renovación, primero el cliente debe tener un contrato con fecha de inicio.</div>`}</section>`; })():''}
       <section class="card"><div class="hd"><h2>Plan y pago</h2></div><div class="bd"><dl class="kv" style="margin:0">
         ${c.clienteDesde||c.origen==='existente'?`<dt>Contrato inicial</dt><dd>${c.clienteDesde?fdate(c.clienteDesde)+(antig(c.clienteDesde)?' <span style="color:var(--muted)">('+antig(c.clienteDesde)+')</span>':''):`<a class="link" href="#editar-${c.id}">Agregar fecha del contrato original</a>`}</dd>`:''}${c.tipo==='C'||c.tipo==='D'?`<dt>Aceptó el cambio</dt><dd>${fAcepta(c)?fdate(fAcepta(c)):'—'}</dd>`:''}<dt>Inicio del contrato</dt><dd>${curK(c)?fdate(curK(c).inicio):'—'}</dd><dt>Fecha del anexo</dt><dd>${c.fAnexo?fdate(c.fAnexo):'—'}</dd><dt>Plan</dt><dd>${esc(c.plan||'Oficina virtual '+String(c.periodo).toLowerCase())}</dd><dt>Monto</dt><dd class="num">${clp(c.monto)}</dd><dt>Duración</dt><dd>${esc(c.periodo)}</dd>${c.tipo!=='D'?`<dt>Vencimiento</dt><dd>${curK(c)?`${fdate(vence(c))} · <span class="pill ${venceCls(c)}">${venceTxt(c)}</span>`:'<span style="color:var(--muted)">Sin contrato registrado aún</span>'}</dd>`:''}
         ${c.transf&&(c.transf.f||c.transf.ref)?`<dt>Transferencia</dt><dd>${fdate(c.transf.f)}${c.transf.ref?' · <span class="mono">'+esc(c.transf.ref)+'</span>':''}</dd>`:''}
@@ -488,14 +501,15 @@ V.cambio = () => {
 
 function monthStats(y,m){
   const start=`${y}-${pad(m+1)}-01`; const endD=new Date(y,m+1,0); const end=iso(endD); const snap = end>TODAY_ISO?TODAY_ISO:end;
-  const r={cerrados:[],porFirmar:[],sinResp:[],enProceso:[],noAcepta:[],noRenueva:[],ingreso:0,facturas:[],renov:[],pa:[]};
+  const r={cerrados:[],porFirmar:[],sinResp:[],enProceso:[],noAcepta:[],noRenueva:[],ingreso:0,facturas:[],renov:[],otros:[],pa:[]};
   S.clients.forEach(c=>{
     const fin=c.hist.find(h=>h.k==='facturado'||h.k==='notificado'); if(fin && fin.f>=start && fin.f<=end) r.cerrados.push(c);
     if(c.baja && c.baja.f>=start && c.baja.f<=end) (c.baja.t==='No renueva'?r.noRenueva:r.noAcepta).push(c);
     const s=stageAt(c,snap); if(s&&POR_FIRMAR.includes(s)) r.porFirmar.push(c); if(s&&SIN_RESP.includes(s)) r.sinResp.push(c);
     if(s&&!POR_FIRMAR.includes(s)&&!SIN_RESP.includes(s)&&!(ST[s]&&ST[s].fin)) r.enProceso.push(c);
     if(c.factura && c.factura.f>=start && c.factura.f<=end){ r.ingreso+=Number(c.factura.monto)||0; r.facturas.push(c); }
-    c.contratos.forEach(k=>k.renov.forEach(rv=>{ if(rv.folio && rv.f>=start && rv.f<=end){ r.ingreso+=Number(rv.monto)||0; r.renov.push(c); } }));
+    c.contratos.forEach(k=>k.renov.forEach(rv=>{ if(rv.f>=start && rv.f<=end && Number(rv.monto)){ r.ingreso+=Number(rv.monto)||0; r.renov.push(c); } }));
+    (c.pagos||[]).forEach(pg=>{ if(pg.f>=start && pg.f<=end){ r.ingreso+=Number(pg.monto)||0; r.otros.push(c); } });
     const k=curK(c); if(k && k.pa && k.pa.env && k.pa.env>=start && k.pa.env<=end) r.pa.push(c);
   });
   return r;
@@ -516,7 +530,7 @@ V.reporte = () => {
     ${tile('Sin respuesta',r.sinResp.length,'esperando datos, firma o respuesta')}
     ${tile('No aceptan el cambio',r.noAcepta.length,'bajas del mes','bad')}
     ${tile('No renuevan',r.noRenueva.length,'bajas del mes','bad')}
-    ${tile('Ingreso del mes',clp(r.ingreso),r.facturas.length+' '+(r.facturas.length===1?'factura nueva':'facturas nuevas')+(r.renov.length?' y '+r.renov.length+' renovaciones':''),'ok')}
+    ${tile('Ingreso del mes',clp(r.ingreso),r.facturas.length+' '+(r.facturas.length===1?'factura nueva':'facturas nuevas')+(r.renov.length?', '+r.renov.length+(r.renov.length===1?' renovación':' renovaciones'):'')+(r.otros.length?', '+r.otros.length+(r.otros.length===1?' otro pago':' otros pagos'):''),'ok')}
   </div>
   <div class="g2">
     <section class="card"><div class="hd"><h2>Cerrados por mes</h2><span class="sub">últimos 6 meses</span></div><div class="bd"><div class="bars">${series.map(s=>`<div class="b ${s.yy===y&&s.mm===m?'cur':''}"><span class="v">${s.v}</span><span class="bar" style="height:${s.v/mx*100}%"></span><span class="x">${MES[s.mm]}</span></div>`).join('')}</div></div></section>
@@ -524,7 +538,7 @@ V.reporte = () => {
       ${[['Cerrados',r.cerrados],['No aceptan',r.noAcepta],['No renuevan',r.noRenueva],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp],['En proceso',r.enProceso]].map(([l,arr])=>arr.length?`<div class="row" style="background:var(--surface-2);font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:7px 16px;min-height:0">${l}</div>`+arr.map(c=>clientRow(c,c.factura&&l==='Cerrados'?`<span class="num" style="font-size:12.5px">${clp(c.factura.monto)}</span>`:'')).join(''):'').join('')||'<div class="empty">Sin movimientos este mes.</div>'}
     </div></section>
   </div>
-  <p class="note">"Sin respuesta" cuenta los casos que esperan algo del cliente: datos de la empresa, datos del contrato, respuesta al cambio o la clave. "Por firmar" cuenta los contratos enviados sin firma. "En proceso" son los demás casos abiertos al cierre del mes, por ejemplo los que esperan un paso tuyo, la respuesta del SII o la factura. El ingreso suma las facturas nuevas del mes y las renovaciones con N° de factura; el caso C sigue su facturación existente.</p></div>`;
+  <p class="note">"Sin respuesta" cuenta los casos que esperan algo del cliente: datos de la empresa, datos del contrato, respuesta al cambio o la clave. "Por firmar" cuenta los contratos enviados sin firma. "En proceso" son los demás casos abiertos al cierre del mes, por ejemplo los que esperan un paso tuyo, la respuesta del SII o la factura. El ingreso suma las facturas nuevas del mes las renovaciones y los otros pagos registrados en el historial de pagos de cada cliente; el caso C sigue su facturación existente.</p></div>`;
 };
 
 V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px">
@@ -725,6 +739,16 @@ function addKModal(c){
       c.contratos.push({inicio:i,periodo:per,renov:[],pa:null,folio:l.querySelector('#m-kf').value.trim(),monto:Number(l.querySelector('#m-km').value)||0});
       if(c.susp){ c.susp=false; } note(c,i,'Contrato '+per.toLowerCase()+' agregado desde el '+fdate(i)+'.'); save(c); render(true); toast('Contrato agregado'); }});
 }
+function pagoModal(c){
+  modal({title:'Registrar otro pago',desc:esc(nombre(c))+'. Para la renovación del contrato usa "Registrar pago de renovación": así se actualiza el vencimiento.',ok:'Registrar pago',
+    body:`<div class="fgrid">${dateField('m-pgf','Fecha del pago')}<div class="field"><label for="m-pgm">Monto (CLP)</label><input class="inp" type="number" inputmode="numeric" id="m-pgm"></div>
+      <div class="field full"><label for="m-pgc">Concepto</label><input class="inp" id="m-pgc" placeholder="Ej.: Pago de mes adicional"></div>
+      <div class="field"><label for="m-pgfo">N° de factura</label><input class="inp mono" id="m-pgfo" inputmode="numeric" placeholder="opcional"></div><div class="field"><label for="m-pgn">Nota</label><input class="inp" id="m-pgn" placeholder="opcional"></div></div>`,
+    onOk:l=>{ const f=l.querySelector('#m-pgf').value, monto=Number(l.querySelector('#m-pgm').value)||0, concepto=l.querySelector('#m-pgc').value.trim();
+      if(!f||!okDate(f)) return 'Falta la fecha o está mal escrita.'; if(!monto) return 'Falta el monto.';
+      c.pagos.push({f,monto,concepto:concepto||'Otro pago',folio:l.querySelector('#m-pgfo').value.trim(),nota:l.querySelector('#m-pgn').value.trim()});
+      note(c,f,'Pago registrado: '+(concepto||'Otro pago')+' por '+clp(monto)+'.'); save(c); render(true); toast('Pago registrado'); }});
+}
 function confirmModal(title,desc,ok,fn){ modal({title,desc,ok,danger:true,body:'',onOk:()=>{ fn(); }}); }
 
 /* ---------- Exportar a Excel ---------- */
@@ -742,6 +766,8 @@ async function exportXlsx(what){
     add('Contratos', ks);
     const rs=[]; S.clients.forEach(c=>c.contratos.forEach((k,i)=>k.renov.forEach((r,j)=>rs.push({'Cliente':nombre(c),'Contrato':i+1,'Renovación':j+1,'Fecha':r.f,'Nuevo vencimiento':r.venc,'Factura N°':r.folio||'','Monto':Number(r.monto)||0}))));
     add('Renovaciones', rs);
+    const pgs=[]; S.clients.forEach(c=>pagosOf(c).forEach(x=>pgs.push({'Cliente':nombre(c),'RUT':c.rut,'Fecha':x.f,'Concepto':x.concepto,'Factura N°':x.folio,'Monto':x.monto===null?'':x.monto,'Nota':x.nota||''})));
+    add('Pagos', pgs);
     const hs=[]; S.clients.forEach(c=>c.hist.forEach(h=>hs.push({'Cliente':nombre(c),'Caso':c.tipo,'Etapa':h.k==='baja'&&c.baja?c.baja.t:stLabel(h.k),'Fecha':h.f})));
     add('Etapas', hs);
     const ns=[]; S.clients.forEach(c=>c.notas.forEach(n=>ns.push({'Cliente':nombre(c),'Fecha':n.f,'Nota':n.t,'Por':n.by||''})));
@@ -752,7 +778,7 @@ async function exportXlsx(what){
   if(what==='cambio'){ add('Cambio de dirección', S.clients.filter(enProceso).map(c=>({'Cliente':nombre(c),'RUT':c.rut,'Respuesta':RESP[respuesta(c)][0],'Etapa':stLabel(c.stage),'Desde':last(c).f,...planCols(c),'Estado contrato':curK(c)?KST[cStat(c)][0]:'','Teléfono':c.tel,'Correo':c.email}))); file='cambio-direccion'; }
   if(what==='reporte'){
     const ym=(S.rmonth||curYM()).split('-').map(Number); const r=monthStats(ym[0],ym[1]);
-    add('Resumen', [{'Mes':MESL[ym[1]]+' '+ym[0],'Cerrados':r.cerrados.length,'Por firmar':r.porFirmar.length,'Sin respuesta':r.sinResp.length,'En proceso':r.enProceso.length,'No aceptan el cambio':r.noAcepta.length,'No renuevan':r.noRenueva.length,'Ingreso del mes':r.ingreso,'Facturas nuevas':r.facturas.length,'Renovaciones facturadas':r.renov.length}]);
+    add('Resumen', [{'Mes':MESL[ym[1]]+' '+ym[0],'Cerrados':r.cerrados.length,'Por firmar':r.porFirmar.length,'Sin respuesta':r.sinResp.length,'En proceso':r.enProceso.length,'No aceptan el cambio':r.noAcepta.length,'No renuevan':r.noRenueva.length,'Ingreso del mes':r.ingreso,'Facturas nuevas':r.facturas.length,'Renovaciones facturadas':r.renov.length,'Otros pagos':r.otros.length}]);
     const det=[]; [['Cerrado',r.cerrados],['Por firmar',r.porFirmar],['Sin respuesta',r.sinResp],['En proceso',r.enProceso],['No acepta el cambio',r.noAcepta],['No renueva',r.noRenueva]].forEach(([g,arr])=>arr.forEach(c=>det.push({'Grupo':g,'Cliente':nombre(c),'RUT':c.rut,'Caso':c.tipo,'Etapa actual':stLabel(c.stage),...planCols(c),'Factura':c.factura?c.factura.num:'','Monto facturado':c.factura&&g==='Cerrado'?Number(c.factura.monto)||0:''})));
     add('Detalle', det); file='reporte-'+ym[0]+'-'+pad(ym[1]+1);
   }
@@ -811,6 +837,8 @@ document.addEventListener('click',e=>{
   else if(act==='backup'){ backup(); }
   else if(act==='kmore'){ S.kmore=true; render(true); }
   else if(act==='rmore'){ S.rmore=true; render(true); }
+  else if(act==='pago'){ pagoModal(c); }
+  else if(act==='delpago'){ const i=Number(b.dataset.i); const pg=c.pagos[i]; if(!pg) return; confirmModal('Eliminar pago','Se borrará el pago de '+clp(pg.monto)+' del '+fdate(pg.f)+'.','Eliminar',()=>{ c.pagos.splice(i,1); save(c); render(true); toast('Pago eliminado'); }); }
   else if(act==='renovar'){ const k=c.contratos[Number(b.dataset.k)]; if(k) renovarModal(c,k); }
   else if(act==='delk'){ const ki=Number(b.dataset.k); confirmModal('Quitar contrato '+(ki+1),'Se borra este contrato con sus renovaciones. Úsalo solo para corregir un error.','Quitar',()=>{ c.contratos.splice(ki,1); note(c,TODAY_ISO,'Se quitó el contrato '+(ki+1)+'.'); save(c); render(true); toast('Contrato quitado'); }); }
   else if(act==='papend'){ paModal(c,'pend'); }
