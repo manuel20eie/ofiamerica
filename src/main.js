@@ -20,7 +20,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx
 const okDate = v => { if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')) return false; const y=Number(v.slice(0,4)); return y>=1990 && y<=2100; };
 const DATE_MSG = 'Una fecha está mal escrita: el año debe tener 4 dígitos (entre 1990 y 2100).';
 // Revisa los campos de fecha de un formulario o ventana; devuelve el mensaje de error o null.
-function badDates(root){ for(const x of root.querySelectorAll('input[type=date]')){ if(x.value && !okDate(x.value)){ x.focus(); return DATE_MSG; } if(!x.value && x.validity && x.validity.badInput){ x.focus(); return DATE_MSG; } } return null; }
+function badDates(root){ for(const x of root.querySelectorAll('input[type=date]')){ if(x.dataset.opt && x.value && Number(x.value.slice(0,4))<1000) x.value=''; if(x.value && !okDate(x.value)){ x.focus(); return DATE_MSG; } if(!x.value && x.validity && x.validity.badInput){ x.focus(); return DATE_MSG; } } return null; }
 const limitDates = root => root.querySelectorAll('input[type=date]').forEach(x=>{ x.min='1990-01-01'; if(!x.max) x.max='2100-12-31'; });
 const safeUrl = u => /^https?:\/\//i.test(u||'') ? u : '';
 
@@ -377,7 +377,7 @@ function clientForm(c){
   const n=!c; const per0='Anual';
   c=c||{tipo:S.newTipo||'A',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',plan:'',monto:montoDe(per0),periodo:per0,transf:{f:TODAY_ISO,ref:''},enlace:'',obs:''};
   const t0=c.tipo; const t=(!n&&S.editTipo&&S.editTipo.id===c.id)?S.editTipo.t:c.tipo; const lockT=!n&&(t0==='D'); const tc=(v)=>`<button type="button" class="card" data-ntipo="${v}" style="text-align:left;padding:12px;display:flex;gap:10px;align-items:flex-start;${t===v?'border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)':''}" aria-pressed="${t===v}" ${lockT||(!n&&v==='D'&&t0!=='D')?'disabled':''}>${tchip(v)}<span><b style="display:block">${TIPO[v]}</b><span style="color:var(--muted);font-size:12.5px">${{A:'Ya tiene empresa y otra dirección; se pasa a OfiAmérica.',B:'Paga para formalizar su empresa con nuestra dirección desde el día 1.',C:'Ya es cliente y acepta la nueva dirección.',D:'No acepta el cambio o no renueva.'}[v]}</span></span></button>`;
-  const f=(id,l,val,req,o={})=>`<div class="field ${o.full?'full':''}"><label for="f-${id}">${l}${req?' <span class="req">*</span>':''}</label>${o.sel?`<select class="inp" id="f-${id}">${o.sel.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>`:`<input class="inp ${o.mono?'mono':''}" id="f-${id}" type="${o.type||'text'}" value="${esc(val)}" ${o.ph?`placeholder="${o.ph}"`:''} ${o.im?`inputmode="${o.im}"`:''} ${o.ac?`autocomplete="${o.ac}"`:'autocomplete="off"'}>`}${o.hint?`<span class="hint">${o.hint}</span>`:''}</div>`;
+  const f=(id,l,val,req,o={})=>`<div class="field ${o.full?'full':''}"><label for="f-${id}">${l}${req?' <span class="req">*</span>':''}</label>${o.sel?`<select class="inp" id="f-${id}">${o.sel.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>`:`<input class="inp ${o.mono?'mono':''}" id="f-${id}" type="${o.type||'text'}" value="${esc(val)}" ${o.ph?`placeholder="${o.ph}"`:''} ${o.im?`inputmode="${o.im}"`:''} ${o.ac?`autocomplete="${o.ac}"`:'autocomplete="off"'} ${o.opt?'data-opt="1"':''}>`}${o.hint||o.opt?`<span class="hint">${o.hint||''}${o.opt?` <button type="button" class="link" data-act="cleardate" data-for="f-${id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">Dejar vacía</button>`:''}</span>`:''}</div>`;
   return top(n?'Nuevo cliente':'Editar datos','',true)+`<div class="content" style="max-width:860px">
   <form id="cform" data-id="${n?'':c.id}" style="display:flex;flex-direction:column;gap:20px" novalidate>
     <section class="card"><div class="hd"><h2>Tipo de caso</h2><span class="sub">define las etapas que seguirá</span></div><div class="bd"><div class="g2" style="gap:10px">${tc('A')}${tc('B')}${tc('C')}${n?'':tc('D')}</div>
@@ -396,8 +396,8 @@ function clientForm(c){
       ${f('contacto','Persona de contacto (si no es el representante)',c.contacto,false,{full:true})}</div></section>
     <section class="card"><div class="hd"><h2>Contrato y pago</h2></div><div class="bd fgrid">
       ${f('periodo','Duración del plan',c.periodo,false,{sel:['Anual','Semestral','Trimestral'],hint:'El vencimiento se calcula solo.'})}${f('monto','Monto (CLP)',c.monto||'',false,{type:'number',im:'numeric',hint:'Se completa con el valor del plan en Ajustes.'})}
-      ${n&&t==='C'?f('kini','Inicio del contrato actual','',false,{type:'date',hint:'Con esto se calcula su vencimiento. Puedes dejarlo vacío y agregarlo después.'}):''}
-      ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Cliente desde (fecha del contrato original)',c.clienteDesde||'',false,{type:'date',hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
+      ${n&&t==='C'?f('kini','Inicio del contrato actual','',false,{type:'date',opt:true,hint:'Con esto se calcula su vencimiento. Puedes dejarlo vacío y agregarlo después.'}):''}
+      ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Cliente desde (fecha del contrato original)',c.clienteDesde||'',false,{type:'date',opt:true,hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
       ${t==='A'||t==='B'?f('tf','Fecha de la transferencia',c.transf?c.transf.f:'',false,{type:'date'})+f('tr','Referencia de la transferencia',c.transf?c.transf.ref:'',false,{mono:true,ph:'TEF 000000'}):''}
       ${f('enlace','Enlace a la carpeta del contrato firmado',c.enlace||'',false,{full:true,type:'text',im:'url',ph:'https://www.dropbox.com/...',hint:'Opcional. Pega el enlace de Dropbox o Drive, o escribe la ubicación de la carpeta.'})}</div></section>
     ${n||t!==t0?`<section class="card"${!n?' style="border-color:var(--accent)"':''}><div class="hd"><h2>${n?'¿En qué etapa está?':'¿En qué etapa queda con el caso '+t+'?'}</h2><span class="sub">${n?'para casos que ya venían avanzados':'los pasos anteriores quedan marcados como hechos'}</span></div><div class="bd fgrid">
@@ -772,6 +772,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.ntipo){ if(b.disabled) return; const fid=(document.getElementById('cform')||{dataset:{}}).dataset.id; keepForm(()=>{ if(fid) S.editTipo={id:fid,t:b.dataset.ntipo}; else S.newTipo=b.dataset.ntipo; }); return; }
   const act=b.dataset.act; const c=b.dataset.id?byId(b.dataset.id):null;
   if(b.dataset.id && !c && act!=='delclient') { toast('Este cliente ya no existe.'); return; }
+  if(act==='cleardate'){ const x=document.getElementById(b.dataset.for); if(x){ x.value=''; x.dispatchEvent(new Event('change',{bubbles:true})); } return; }
   if(act==='back'){ e.preventDefault(); if(history.length>1) history.back(); else location.hash='#inicio'; }
   else if(act==='quick'){ quickModal(c); }
   else if(act==='tipoff'){ S.tipOff=true; lsSet('ofi-tipoff','1'); render(true); }
