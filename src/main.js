@@ -123,6 +123,16 @@ function migrateAB(c){
   c.hist=c.hist.slice(0,i).concat([{k:'firma_doc',f}]); c.stage='firma_doc';
   return true;
 }
+// Fechas del contrato del formulario (transferencia, inicio, aceptación, anexo).
+function applyDates(c,g){
+  const has=id=>!!document.getElementById('f-'+id);
+  if(has('tf')){ const tf=g('tf'), tr=g('tr'); c.transf=(tf||tr)?{f:tf,ref:tr}:((c.tipo==='A'||c.tipo==='B')?{f:'',ref:''}:null); }
+  if(has('kini')){ const kini=g('kini'); const k=curK0(c);
+    if(kini){ if(k) k.inicio=kini; else c.contratos.push({inicio:kini,periodo:c.periodo||'Anual',renov:[],pa:null,folio:'',monto:c.monto,manual:true}); }
+    else if(k && k.manual && !k.folio && !(k.renov||[]).length) c.contratos.pop(); }
+  if(has('facepta')){ c.fAcepta=g('facepta'); const hi=c.hist.findIndex(x=>x.k==='acepta'); if(hi>=0&&c.fAcepta){ c.hist[hi].f=c.fAcepta; for(let i=0;i<hi;i++) if(c.hist[i].f>c.fAcepta) c.hist[i].f=c.fAcepta; } }
+  if(has('fanexo')) c.fAnexo=g('fanexo');
+}
 function normClient(c){
   const n=normClient0(c); if(migrateAB(n)) n._mig=true; return n;
 }
@@ -159,6 +169,8 @@ const vence = c => { const k=curK(c); return k?kVenc(k):null; };
 const diasVence = c => { const v=vence(c); return v? diffDays(TODAY_ISO,v):null; };
 const venceTxt = c => { if(c.tipo==='D') return ''; const d=diasVence(c); if(d===null) return ''; return d>1?'Vence en '+d+' días':d===1?'Vence mañana':d===0?'Vence hoy':d===-1?'Venció ayer':'Vencido hace '+(-d)+' días'; };
 const venceCls = c => { const d=diasVence(c); return d===null?'':d<0?'bad':d<=S.set.anticipo?'warn':'ok'; };
+const curK0 = c => c && Array.isArray(c.contratos) && c.contratos.length ? c.contratos[c.contratos.length-1] : null;
+const fAcepta = c => { if(!c) return ''; if(c.fAcepta) return c.fAcepta; const h=(c.hist||[]).find(x=>x.k==='acepta'); return h?h.f:''; };
 const porVencer = c => c.tipo!=='D' && cStat(c)==='porv';
 const sinContacto = c => !c.email && !c.tel;
 const paDias = k => diffDays(k.pa.pend, TODAY_ISO);
@@ -364,7 +376,7 @@ V.cliente = (id) => {
           ${s==='pa'&&ki===c.contratos.length-1?`<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm pri" data-act="paenv" data-id="${c.id}">Envié la PA al SII</button></div>`:''}
         </div>`}).join(''):`<div class="bd" style="color:var(--muted);font-size:13px">${c.tipo==='A'||c.tipo==='B'?'El contrato se crea al registrar la factura: esa fecha es su inicio y desde ahí se calcula el vencimiento.':'Agrega el contrato actual para calcular su vencimiento.'}</div>`}</section>
       <section class="card"><div class="hd"><h2>Plan y pago</h2></div><div class="bd"><dl class="kv" style="margin:0">
-        ${c.clienteDesde||c.origen==='existente'?`<dt>Cliente desde</dt><dd>${c.clienteDesde?fdate(c.clienteDesde)+(antig(c.clienteDesde)?' <span style="color:var(--muted)">('+antig(c.clienteDesde)+')</span>':''):`<a class="link" href="#editar-${c.id}">Agregar fecha del contrato original</a>`}</dd>`:''}<dt>Plan</dt><dd>${esc(c.plan||'Oficina virtual '+String(c.periodo).toLowerCase())}</dd><dt>Monto</dt><dd class="num">${clp(c.monto)}</dd><dt>Duración</dt><dd>${esc(c.periodo)}</dd>${c.tipo!=='D'?`<dt>Vencimiento</dt><dd>${curK(c)?`${fdate(vence(c))} · <span class="pill ${venceCls(c)}">${venceTxt(c)}</span>`:'<span style="color:var(--muted)">Sin contrato registrado aún</span>'}</dd>`:''}
+        ${c.clienteDesde||c.origen==='existente'?`<dt>Contrato inicial</dt><dd>${c.clienteDesde?fdate(c.clienteDesde)+(antig(c.clienteDesde)?' <span style="color:var(--muted)">('+antig(c.clienteDesde)+')</span>':''):`<a class="link" href="#editar-${c.id}">Agregar fecha del contrato original</a>`}</dd>`:''}${c.tipo==='C'||c.tipo==='D'?`<dt>Aceptó el cambio</dt><dd>${fAcepta(c)?fdate(fAcepta(c)):'—'}</dd>`:''}<dt>Inicio del contrato</dt><dd>${curK(c)?fdate(curK(c).inicio):'—'}</dd><dt>Fecha del anexo</dt><dd>${c.fAnexo?fdate(c.fAnexo):'—'}</dd><dt>Plan</dt><dd>${esc(c.plan||'Oficina virtual '+String(c.periodo).toLowerCase())}</dd><dt>Monto</dt><dd class="num">${clp(c.monto)}</dd><dt>Duración</dt><dd>${esc(c.periodo)}</dd>${c.tipo!=='D'?`<dt>Vencimiento</dt><dd>${curK(c)?`${fdate(vence(c))} · <span class="pill ${venceCls(c)}">${venceTxt(c)}</span>`:'<span style="color:var(--muted)">Sin contrato registrado aún</span>'}</dd>`:''}
         ${c.transf&&(c.transf.f||c.transf.ref)?`<dt>Transferencia</dt><dd>${fdate(c.transf.f)}${c.transf.ref?' · <span class="mono">'+esc(c.transf.ref)+'</span>':''}</dd>`:''}
         <dt>Factura</dt><dd>${c.factura?'N° '+esc(c.factura.num)+' · '+fdate(c.factura.f):c.tipo==='C'?'Sigue la facturación existente':c.tipo==='D'?'—':(isOld(c)?'Se emite cuando el SII apruebe':'Se emite al firmar y enviar la documentación')}</dd>
         <dt>Contrato firmado</dt><dd>${c.enlace&&!enl?`<span style="overflow-wrap:anywhere">${esc(c.enlace)}</span>`:enl?`<a class="link" href="${esc(enl)}" target="_blank" rel="noopener">${ico('link','style="width:14px;height:14px;vertical-align:-2px"')} Abrir carpeta</a>`:`<a class="link" href="#editar-${c.id}">Agregar enlace a la carpeta</a>`}</dd></dl></div></section>
@@ -398,9 +410,13 @@ function clientForm(c){
       ${f('contacto','Persona de contacto (si no es el representante)',c.contacto,false,{full:true})}</div></section>
     <section class="card"><div class="hd"><h2>Contrato y pago</h2></div><div class="bd fgrid">
       ${f('periodo','Duración del plan',c.periodo,false,{sel:['Anual','Semestral','Trimestral'],hint:'El vencimiento se calcula solo.'})}${f('monto','Monto (CLP)',c.monto||'',false,{type:'number',im:'numeric',hint:'Se completa con el valor del plan en Ajustes.'})}
-      ${n&&t==='C'?f('kini','Inicio del contrato actual','',false,{type:'date',opt:true,hint:'Con esto se calcula su vencimiento. Puedes dejarlo vacío y agregarlo después.'}):''}
-      ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Cliente desde (fecha del contrato original)',c.clienteDesde||'',false,{type:'date',opt:true,hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
-      ${t==='A'||t==='B'?f('tf','Fecha de la transferencia',c.transf?c.transf.f:'',false,{type:'date'})+f('tr','Referencia de la transferencia',c.transf?c.transf.ref:'',false,{mono:true,ph:'TEF 000000'}):''}
+    </div></section>
+    <section class="card"><div class="hd"><h2>Fechas del contrato</h2><span class="sub">todas opcionales; puedes completarlas después</span></div><div class="bd fgrid">
+      ${f('tf','Fecha de la transferencia',(n&&t==='C')?'':(c.transf?c.transf.f:''),false,{type:'date',opt:t==='C'||t==='D'})}${f('tr','Referencia de la transferencia',c.transf?c.transf.ref:'',false,{mono:true,ph:'TEF 000000'})}
+      ${f('kini','Fecha de inicio del contrato',curK0(c)?curK0(c).inicio:'',false,{type:'date',opt:true,hint:'Con esto se calcula el vencimiento y los días que faltan.'+(t==='A'||t==='B'?' Si la dejas vacía, el contrato parte con la fecha de la factura.':'')})}
+      ${t==='C'||t==='D'?f('facepta','Fecha de aceptación del cambio de domicilio',fAcepta(c),false,{type:'date',opt:true}):''}
+      ${t==='C'||t==='D'||c.origen==='existente'||c.clienteDesde?f('desde','Fecha del contrato inicial (cliente desde)',c.clienteDesde||'',false,{type:'date',opt:true,hint:'Inicio de la relación con OfiAmérica, aunque hoy tenga un contrato nuevo.'}):''}
+      ${f('fanexo','Fecha del anexo',c.fAnexo||'',false,{type:'date',opt:true})}
       ${f('enlace','Enlace a la carpeta del contrato firmado',c.enlace||'',false,{full:true,type:'text',im:'url',ph:'https://www.dropbox.com/...',hint:'Opcional. Pega el enlace de Dropbox o Drive, o escribe la ubicación de la carpeta.'})}</div></section>
     ${n||t!==t0?`<section class="card"${!n?' style="border-color:var(--accent)"':''}><div class="hd"><h2>${n?'¿En qué etapa está?':'¿En qué etapa queda con el caso '+t+'?'}</h2><span class="sub">${n?'para casos que ya venían avanzados':'los pasos anteriores quedan marcados como hechos'}</span></div><div class="bd fgrid">
       <div class="field"><label for="f-etapa">Etapa actual</label><select class="inp" id="f-etapa">${startStages(t).map((k,i)=>`<option value="${k}" ${i===0?'selected':''}>${esc(stLabel(k))}</option>`).join('')}</select><span class="hint">${t==='C'?'Si ya aceptó o ya firmó, elige esa etapa: los pasos anteriores quedan marcados como hechos.':'Déjalo en la primera etapa si el caso recién empieza.'}</span></div>
@@ -651,10 +667,10 @@ function doAction(c,a,d){
 }
 function facturaModal(c,d){
   d=d||TODAY_ISO; if(d<last(c).f) d=TODAY_ISO;
-  modal({title:'Registrar factura',desc:esc(nombre(c))+' · dirección aprobada el '+fdate(last(c).f),ok:'Registrar y cerrar caso',
-    body:`<div class="fgrid"><div class="field"><label for="m-num">N° de factura</label><input class="inp mono" id="m-num" inputmode="numeric"></div>${dateField('m-fecha','Fecha',d)}<div class="field full"><label for="m-monto">Monto (CLP)</label><input class="inp" type="number" inputmode="numeric" id="m-monto" value="${Number(c.monto)||montoDe(c.periodo)||''}"></div></div><span class="hint" style="font-size:12px;color:var(--faint)">La fecha de la factura marca el inicio del contrato y calcula su vencimiento.</span>`,
+  modal({title:'Registrar factura',desc:esc(nombre(c))+(c.stage==='firma_doc'?' · documentación enviada el ':' · dirección aprobada el ')+fdate(last(c).f),ok:'Registrar y cerrar caso',
+    body:`<div class="fgrid"><div class="field"><label for="m-num">N° de factura</label><input class="inp mono" id="m-num" inputmode="numeric"></div>${dateField('m-fecha','Fecha',d)}<div class="field full"><label for="m-monto">Monto (CLP)</label><input class="inp" type="number" inputmode="numeric" id="m-monto" value="${Number(c.monto)||montoDe(c.periodo)||''}"></div></div><span class="hint" style="font-size:12px;color:var(--faint)">${curK(c)&&curK(c).manual?'El contrato mantiene su fecha de inicio ('+fdate(curK(c).inicio)+').':'La fecha de la factura marca el inicio del contrato y calcula su vencimiento.'}</span>`,
     onOk:l=>{ const num=l.querySelector('#m-num').value.trim(), f=l.querySelector('#m-fecha').value, mo=Number(l.querySelector('#m-monto').value)||0; if(!num) return 'Falta el número de factura.'; if(!f) return 'Falta la fecha.';
-      return advance(c,{to:'facturado'},f,cc=>{ cc.factura={num,f,monto:mo}; cc.contratos.push({inicio:f,periodo:cc.periodo||'Anual',renov:[],pa:null,folio:num,monto:mo}); }); }});
+      return advance(c,{to:'facturado'},f,cc=>{ cc.factura={num,f,monto:mo}; const k0=curK(cc); if(k0&&k0.manual&&!k0.folio){ k0.folio=num; k0.monto=mo; } else cc.contratos.push({inicio:f,periodo:cc.periodo||'Anual',renov:[],pa:null,folio:num,monto:mo}); }); }});
 }
 function bajaModal(c,bt,d){
   d=d||TODAY_ISO; if(d<last(c).f) d=TODAY_ISO;
@@ -718,7 +734,7 @@ async function exportXlsx(what){
   const wb = XLSX.utils.book_new();
   const add = (name, rows) => { const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'(sin datos)':''}]); const keys=Object.keys(rows[0]||{'(sin datos)':''}); ws['!cols']=keys.map(k=>({wch:Math.min(48,Math.max(k.length, ...rows.slice(0,200).map(r=>String(r[k]??'').length))+2)})); XLSX.utils.book_append_sheet(wb, ws, name); };
   const planCols = c => ({'Plan':c.plan||c.periodo||'','Monto del plan':Number(c.monto)||0});
-  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Patente':c.patente||'','Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'Correo':c.email,'Persona de contacto':c.contacto,'Dirección anterior':c.dirAnt,'Cliente desde':c.clienteDesde||'','Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
+  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Patente':c.patente||'','Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'Correo':c.email,'Persona de contacto':c.contacto,'Dirección anterior':c.dirAnt,'Fecha transferencia':c.transf&&c.transf.f||'','Inicio contrato':k?k.inicio:'','Aceptación del cambio':fAcepta(c),'Contrato inicial (cliente desde)':c.clienteDesde||'','Fecha anexo':c.fAnexo||'','Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
   let file='clientes';
   if(what==='clientes'||what==='todo'){ add('Clientes', S.clients.slice().sort((a,b)=>nombre(a).localeCompare(nombre(b))).map(cliRow)); }
   if(what==='todo'){
@@ -784,7 +800,7 @@ document.addEventListener('click',e=>{
   else if(act==='baja'){ bajaModal(c,b.dataset.bt); }
   else if(act==='acepta'){ if(c.stage==='por_contactar') c.hist.push({k:'contactado',f:TODAY_ISO}); advance(c,{to:'acepta'},TODAY_ISO); }
   else if(act==='contactar'){ advance(c,{to:'contactado'},TODAY_ISO); }
-  else if(act==='undo'){ if(c.hist.length>1){ const h=c.hist.pop(); c.stage=last(c).k; if(h.k==='facturado'){ c.factura=null; c.contratos.pop(); } if(h.k==='baja'){ c.tipo=c.tipoAntes||'C'; c.baja=null; const k=curK(c); if(c.susp&&k&&k.pa){ delete k.pa.env; c.susp=false; } } if(h.k==='clave') c.clave=false; save(c); render(true); toast('Se deshizo: '+(h.k==='baja'?'baja':stLabel(h.k).toLowerCase())); } }
+  else if(act==='undo'){ if(c.hist.length>1){ const h=c.hist.pop(); c.stage=last(c).k; if(h.k==='facturado'){ c.factura=null; const k=curK(c); if(k&&k.manual){ k.folio=''; } else c.contratos.pop(); } if(h.k==='baja'){ c.tipo=c.tipoAntes||'C'; c.baja=null; const k=curK(c); if(c.susp&&k&&k.pa){ delete k.pa.env; c.susp=false; } } if(h.k==='clave') c.clave=false; save(c); render(true); toast('Se deshizo: '+(h.k==='baja'?'baja':stLabel(h.k).toLowerCase())); } }
   else if(act==='obsedit'){ S.obsEdit=c.id; render(true); const t=document.getElementById('obs-edit'); if(t){ t.focus(); t.setSelectionRange(t.value.length,t.value.length); } }
   else if(act==='obscancel'){ S.obsEdit=null; render(true); }
   else if(act==='obssave'){ const v=document.getElementById('obs-edit').value.trim(); c.obs=v; c.obsF=TODAY_ISO; S.obsEdit=null; save(c); render(true); toast(v?'Observaciones guardadas':'Observaciones borradas'); }
@@ -811,13 +827,13 @@ document.addEventListener('click',e=>{
   else if(act==='checkupd'){ if(updateSW){ toast('Buscando actualización…'); navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).then(()=>setTimeout(()=>toast('Tienes la versión más reciente'),2500)); } else toast('Tienes la versión más reciente'); }
 });
 // Mantiene lo escrito en el formulario al cambiar el tipo de caso.
-function keepForm(fn){ const vals={}; document.querySelectorAll('#cform [id^="f-"]').forEach(x=>vals[x.id]=x.value); fn(); render(true); Object.entries(vals).forEach(([id,v])=>{ const x=document.getElementById(id); if(x) x.value=v; }); }
+function keepForm(fn){ const vals={}; document.querySelectorAll('#cform [id^="f-"]').forEach(x=>vals[x.id]=x.value); fn(); render(true); Object.entries(vals).forEach(([id,v])=>{ const x=document.getElementById(id); if(x && !(id==='f-tf' && v===TODAY_ISO && !x.value)) x.value=v; }); }
 
 document.addEventListener('change',e=>{
   const t=e.target; if(t.closest('.layer')) return;
   if(t.dataset.editDate){ if(t.value && !okDate(t.value)){ toast(DATE_MSG); return; } const [ci,hi0]=t.dataset.editDate.split(':'); const hi=Number(hi0); const c=byId(ci); if(!c) return; const prev=c.hist[hi-1], nxt=c.hist[hi+1];
     if(!t.value) return; if(prev&&t.value<prev.f){ toast('No puede ser anterior a '+fdate(prev.f)); return; } if(nxt&&t.value>nxt.f){ toast('No puede ser posterior a '+fdate(nxt.f)); return; }
-    c.hist[hi].f=t.value; if(c.hist[hi].k==='facturado'&&c.factura){ c.factura.f=t.value; const k=curK(c); if(k) k.inicio=t.value; } if(c.hist[hi].k==='baja'&&c.baja) c.baja.f=t.value; S.editDate=null; save(c); render(true); toast('Fecha corregida'); }
+    c.hist[hi].f=t.value; if(c.hist[hi].k==='facturado'&&c.factura){ c.factura.f=t.value; const k=curK(c); if(k&&!k.manual) k.inicio=t.value; } if(c.hist[hi].k==='baja'&&c.baja) c.baja.f=t.value; S.editDate=null; save(c); render(true); toast('Fecha corregida'); }
   if(t.id==='adv-date') S.advDate=t.value;
   if(t.dataset.setstage && t.value){ const c=byId(t.dataset.setstage); const k=t.value; t.value='';
     modal({title:'Cambiar etapa',desc:esc(nombre(c))+': de "'+esc(stLabel(c.stage))+'" a "'+esc(stLabel(k))+'". Úsalo para corregir o para ponerte al día con un caso.',ok:'Cambiar etapa',
@@ -861,6 +877,7 @@ document.addEventListener('submit',e=>{
   const per=g('periodo')||'Anual';
   const data={razon:g('razon'),fantasia:g('fantasia'),giro:g('giro'),patente:['Sí','No'].includes(g('patente'))?g('patente'):'',rut:r,rep:g('rep'),repRut:rr,repDir:g('repdir'),repComuna:g('repcom'),repEC:g('repec'),repOficio:g('repof'),contacto:g('contacto'),email:em,tel:g('tel'),plan:'Oficina virtual '+per.toLowerCase(),monto:Number(g('monto'))||montoDe(per),periodo:per,obs:g('obs'),enlace:enl};
   if(document.getElementById('f-dir')) data.dirAnt=g('dir');
+  if(g('facepta') && g('facepta')>TODAY_ISO) return fail('La fecha de aceptación del cambio no puede ser futura.');
   if(document.getElementById('f-desde')){ const d=g('desde'); if(d && d>TODAY_ISO) return fail('La fecha "Cliente desde" no puede ser futura.'); data.clienteDesde=d; }
   if(existing && S.editTipo && S.editTipo.id===id && S.editTipo.t!==existing.tipo && existing.tipo!=='D'){
     const nt=S.editTipo.t, ord=startStages(nt); const et=ord.includes(g('etapa'))?g('etapa'):ord[0]; const ef=g('etapaf')||TODAY_ISO;
@@ -872,7 +889,7 @@ document.addEventListener('submit',e=>{
     note(existing,TODAY_ISO,'Tipo de caso cambiado: antes '+antes+'; ahora caso '+nt+', etapa "'+stLabel(et)+'".');
     S.editTipo=null;
   }
-  if(existing){ if(existing.obs!==data.obs) data.obsF=TODAY_ISO; Object.assign(existing,data); if(document.getElementById('f-tf')) existing.transf={f:g('tf'),ref:g('tr')}; save(existing); location.hash='#cliente-'+id; toast('Datos guardados'); return; }
+  if(existing){ if(existing.obs!==data.obs) data.obsF=TODAY_ISO; Object.assign(existing,data); applyDates(existing,g); save(existing); location.hash='#cliente-'+id; toast('Datos guardados'); return; }
   if(data.obs) data.obsF=TODAY_ISO;
   const f=g('tf')||TODAY_ISO;
   const isC=tipo==='C'; const kini=g('kini');
@@ -880,8 +897,9 @@ document.addEventListener('submit',e=>{
   if(ef>TODAY_ISO) return fail('La fecha de la etapa no puede ser futura.');
   if(!isC && et!==ord[0] && ef<f) return fail('La fecha de la etapa no puede ser anterior a la transferencia.');
   const hist=[{k:ord[0],f:isC?ef:f}]; for(let i=1;i<=ord.indexOf(et);i++) hist.push({k:ord[i],f:ef});
-  const c=normClient(Object.assign({id:uid(),tipo,origen:isC?'existente':'nuevo',createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',notas:[],factura:null,baja:null,clave:false,contratos:isC&&kini?[{inicio:kini,periodo:per,renov:[],pa:null,folio:'',monto:data.monto}]:[],transf:isC?null:{f,ref:g('tr')},hist,stage:et,clave:ord.indexOf(et)>=ord.indexOf('clave')&&ord.includes('clave')},data));
+  const c=normClient(Object.assign({id:uid(),tipo,origen:isC?'existente':'nuevo',createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',notas:[],factura:null,baja:null,clave:false,contratos:[],transf:isC?null:{f,ref:g('tr')},hist,stage:et,clave:ord.indexOf(et)>=ord.indexOf('clave')&&ord.includes('clave')},data));
   if(et!==ord[0]) note(c,TODAY_ISO,'Registrado en la etapa "'+stLabel(et)+'" (caso que ya venía avanzado).');
+  applyDates(c,g); if(!isC) c.transf={f,ref:g('tr')};
   S.clients.push(c); save(c); S.newTipo=null; location.hash='#cliente-'+c.id; toast('Cliente registrado en la etapa "'+stLabel(c.stage)+'"');
 });
 
