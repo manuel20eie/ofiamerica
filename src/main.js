@@ -342,7 +342,7 @@ V.cliente = (id) => {
       <section class="card"><div class="hd"><h2>Datos para el contrato</h2><span class="sp"></span><a class="link" href="#editar-${c.id}">Editar</a></div><div class="bd" style="display:flex;flex-direction:column;gap:12px">
         <div>${datosPill(c)}${faltan(c).length?`<div style="font-size:12px;color:var(--muted);margin-top:4px">Faltan: ${esc(faltan(c).join(', '))}</div>`:''}</div>
         <dl class="kv" style="margin:0"><dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint)">Empresa</dt>
-        <dt>Razón social</dt><dd>${esc(nombre(c))}</dd><dt>RUT</dt><dd class="mono">${c.rut?esc(c.rut):'—'}</dd><dt>Actividad económica</dt><dd>${c.giro?esc(c.giro):'—'}</dd>
+        <dt>Razón social</dt><dd>${esc(nombre(c))}</dd><dt>RUT</dt><dd class="mono">${c.rut?esc(c.rut):'—'}</dd><dt>Actividad económica</dt><dd>${c.giro?esc(c.giro):'—'}</dd><dt>Patente</dt><dd>${c.patente==='Sí'?'Tiene patente':c.patente==='No'?'No tiene patente':'Sin indicar'}</dd>
         <dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding-top:6px">Representante legal</dt>
         <dt>Nombre</dt><dd>${c.rep?esc(c.rep):'—'}</dd><dt>RUT</dt><dd class="mono">${c.repRut?esc(c.repRut):'—'}</dd><dt>Dirección</dt><dd>${c.repDir?esc(c.repDir)+(c.repComuna?', '+esc(c.repComuna):''):'—'}</dd><dt>Estado civil</dt><dd>${c.repEC?esc(c.repEC):'—'}</dd><dt>Oficio u ocupación</dt><dd>${c.repOficio?esc(c.repOficio):'—'}</dd>
         <dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding-top:6px">Contacto</dt>
@@ -385,7 +385,7 @@ function clientForm(c){
     ${n?'':`<div>${datosPill(c)}</div>`}
     <section class="card"><div class="hd"><h2>Empresa</h2></div><div class="bd fgrid">
       ${f('razon','Razón social',c.razon,true,{ph:t==='B'?'Si aún no existe: "Por constituir · nombre"':''})}${f('rut','RUT de la empresa',c.rut,false,{mono:true,ph:'76.123.456-7',hint:t==='B'?'Queda vacío hasta que la empresa exista.':'Se valida el dígito verificador.'})}
-      ${f('giro','Actividad económica (giro)',c.giro,false)}${f('fantasia','Nombre de fantasía',c.fantasia,false)}
+      ${f('giro','Actividad económica (giro)',c.giro,false)}${f('fantasia','Nombre de fantasía',c.fantasia,false)}${f('patente','¿Tiene patente?',c.patente||'Sin indicar',false,{sel:['Sin indicar','Sí','No']})}
       ${t==='A'||t==='C'||c.dirAnt?f('dir','Dirección anterior',c.dirAnt,false,{full:true}):''}</div></section>
     <section class="card"><div class="hd"><h2>Representante legal</h2></div><div class="bd fgrid">
       ${f('rep','Nombre',c.rep,true)}${f('reprut','RUT',c.repRut,true,{mono:true,ph:'12.345.678-9'})}
@@ -716,7 +716,7 @@ async function exportXlsx(what){
   const wb = XLSX.utils.book_new();
   const add = (name, rows) => { const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'(sin datos)':''}]); const keys=Object.keys(rows[0]||{'(sin datos)':''}); ws['!cols']=keys.map(k=>({wch:Math.min(48,Math.max(k.length, ...rows.slice(0,200).map(r=>String(r[k]??'').length))+2)})); XLSX.utils.book_append_sheet(wb, ws, name); };
   const planCols = c => ({'Plan':c.plan||c.periodo||'','Monto del plan':Number(c.monto)||0});
-  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'Correo':c.email,'Persona de contacto':c.contacto,'Dirección anterior':c.dirAnt,'Cliente desde':c.clienteDesde||'','Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
+  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Patente':c.patente||'','Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'Correo':c.email,'Persona de contacto':c.contacto,'Dirección anterior':c.dirAnt,'Cliente desde':c.clienteDesde||'','Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
   let file='clientes';
   if(what==='clientes'||what==='todo'){ add('Clientes', S.clients.slice().sort((a,b)=>nombre(a).localeCompare(nombre(b))).map(cliRow)); }
   if(what==='todo'){
@@ -857,7 +857,7 @@ document.addEventListener('submit',e=>{
   const em=g('email'); if(em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return fail('El correo no parece válido.');
   let enl=g('enlace'); if(enl && !safeUrl(enl) && /^[\w-]+(\.[\w-]+)+([\/?#:].*)?$/.test(enl)) enl='https://'+enl;
   const per=g('periodo')||'Anual';
-  const data={razon:g('razon'),fantasia:g('fantasia'),giro:g('giro'),rut:r,rep:g('rep'),repRut:rr,repDir:g('repdir'),repComuna:g('repcom'),repEC:g('repec'),repOficio:g('repof'),contacto:g('contacto'),email:em,tel:g('tel'),plan:'Oficina virtual '+per.toLowerCase(),monto:Number(g('monto'))||montoDe(per),periodo:per,obs:g('obs'),enlace:enl};
+  const data={razon:g('razon'),fantasia:g('fantasia'),giro:g('giro'),patente:['Sí','No'].includes(g('patente'))?g('patente'):'',rut:r,rep:g('rep'),repRut:rr,repDir:g('repdir'),repComuna:g('repcom'),repEC:g('repec'),repOficio:g('repof'),contacto:g('contacto'),email:em,tel:g('tel'),plan:'Oficina virtual '+per.toLowerCase(),monto:Number(g('monto'))||montoDe(per),periodo:per,obs:g('obs'),enlace:enl};
   if(document.getElementById('f-dir')) data.dirAnt=g('dir');
   if(document.getElementById('f-desde')){ const d=g('desde'); if(d && d>TODAY_ISO) return fail('La fecha "Cliente desde" no puede ser futura.'); data.clienteDesde=d; }
   if(existing && S.editTipo && S.editTipo.id===id && S.editTipo.t!==existing.tipo && existing.tipo!=='D'){
