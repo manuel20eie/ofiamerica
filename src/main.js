@@ -183,6 +183,9 @@ function pagosOf(c){
   (c.pagos||[]).forEach((pg,i)=>out.push({f:pg.f,concepto:pg.concepto||'Otro pago',folio:pg.folio||'',monto:Number(pg.monto)||0,nota:pg.nota||'',i}));
   return out.sort((a,b)=>(b.f||'').localeCompare(a.f||''));
 }
+const esCerrado = c => ['A','B','C'].includes(c.tipo) && (c.stage==='facturado'||c.stage==='notificado');
+const alDia = c => !!(curK(c) && cStat(c)==='vig');
+const cerrPill = c => { const s=cStat(c); return !s?'<span class="pill warn">Sin contrato registrado</span>':s==='vig'?'<span class="pill ok">Al día</span>':`<span class="pill ${KST[s][1]}">${KST[s][0]}</span>`; };
 const porVencer = c => c.tipo!=='D' && cStat(c)==='porv';
 const sinContacto = c => !c.email && !c.tel;
 const paDias = k => diffDays(k.pa.pend, TODAY_ISO);
@@ -298,14 +301,16 @@ V.clientes = () => {
   let cs=S.clients.filter(c=>!t||c.tipo===t);
   if(q){ const qk=rutKey(q); cs=cs.filter(c=>[c.razon,c.fantasia,c.contacto,c.rep,c.rut,c.repRut,c.email,c.obs||''].join(' ').toLowerCase().includes(q) || (qk.length>=4 && (rutKey(c.rut).includes(qk)||rutKey(c.repRut).includes(qk)))); }
   if(S.csin) cs=cs.filter(sinContacto);
-  cs.sort((a,b)=>(a.origen===b.origen?0:a.origen==='nuevo'?-1:1)||nombre(a).localeCompare(nombre(b)));
+  if(S.ccerr) cs=cs.filter(esCerrado);
+  cs.sort((a,b)=>(S.ccerr?(alDia(a)-alDia(b)):0)||(a.origen===b.origen?0:a.origen==='nuevo'?-1:1)||nombre(a).localeCompare(nombre(b)));
+  const nAlDia=S.ccerr?cs.filter(alDia).length:0;
   const ch=(v,l)=>`<button class="chip" aria-pressed="${t===v}" data-ctipo="${v}">${l}</button>`;
   return top('Clientes',`<button class="btn" data-act="export" data-what="clientes" aria-label="Exportar a Excel">${ico("dl")}<span class="hide-sm">Exportar a Excel</span></button><a class="btn pri" href="#nuevo">${ico('plus')}<span class="hide-sm">Nuevo cliente</span></a>`) + `<div class="content">
     <div class="toolbar"><div class="search" style="width:100%;max-width:420px">${ico('search')}<input id="q-clientes" type="search" placeholder="Buscar por nombre, empresa o RUT" value="${esc(S.q||'')}" aria-label="Buscar clientes"></div><span class="sp"></span>
-      <div class="chips">${ch('','Todos')}${ch('A','A · Con empresa')}${ch('B','B · Sin empresa')}${ch('C','C · Cambio')}${ch('D','D · No continúan')}<button class="chip" aria-pressed="${!!S.csin}" data-csin="1">Sin contacto</button></div></div>
-    <section class="card"><div class="hd"><h2>${cs.length} ${cs.length===1?'cliente':'clientes'}</h2></div>
+      <div class="chips">${ch('','Todos')}${ch('A','A · Con empresa')}${ch('B','B · Sin empresa')}${ch('C','C · Cambio')}${ch('D','D · No continúan')}<button class="chip" aria-pressed="${!!S.csin}" data-csin="1">Sin contacto</button><button class="chip" aria-pressed="${!!S.ccerr}" data-ccerr="1">Cerrados y al día</button></div></div>
+    <section class="card"><div class="hd"><h2>${cs.length} ${cs.length===1?'cliente':'clientes'}${S.ccerr?' con el caso cerrado':''}</h2>${S.ccerr&&cs.length?`<span class="sub" style="display:inline">${nAlDia} al día${cs.length-nAlDia?' · '+(cs.length-nAlDia)+' con algo pendiente (arriba)':''}</span>`:''}</div>
     <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Empresa y representante</th><th>RUT</th><th>Tipo</th><th>Etapa</th><th>En etapa</th><th>Contrato</th></tr></thead><tbody>
-    ${cs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">${c.rep?esc(c.rep):'Sin representante registrado'}${c.email?' · '+esc(c.email):''} ${contactoPill(c)}</div>${venceTxt(c)?`<div class="s show-sm" style="color:var(--${venceCls(c)==='ok'?'muted':venceCls(c)})">${venceTxt(c)}</div>`:''}</td>
+    ${cs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">${c.rep?esc(c.rep):'Sin representante registrado'}${c.email?' · '+esc(c.email):''} ${contactoPill(c)}${S.ccerr?' '+cerrPill(c):''}</div>${venceTxt(c)?`<div class="s show-sm" style="color:var(--${venceCls(c)==='ok'?'muted':venceCls(c)})">${venceTxt(c)}</div>`:''}</td>
       <td class="mono hide-sm">${c.rut?esc(c.rut):'<span class="s">sin RUT aún</span>'}</td><td class="hide-sm">${tchip(c.tipo)}</td><td>${stagePill(c)}</td><td class="hide-sm">${daysPill(c)||'<span class="s">—</span>'}</td>
       <td class="hide-sm">${curK(c)?kPill(curK(c))+` <span class="s">${fshort(vence(c))} ${parse(vence(c)).getFullYear()}</span>`+(venceTxt(c)?`<div class="s">${venceTxt(c)}</div>`:''):'<span class="s">Al facturar</span>'}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty">${S.clients.length?`No hay clientes que coincidan${q?' con "'+esc(q)+'"':''}.`:'Aún no hay clientes. <a class="link" href="#nuevo">Registra el primero</a>.'}</div></td></tr>`}
     </tbody></table></div></section></div>`;
@@ -810,7 +815,7 @@ document.addEventListener('click',e=>{
   const go=e.target.closest('[data-go]'); if(go && !e.target.closest('a,button')){ location.hash=go.dataset.go; return; }
   const th=e.target.closest('[data-th]'); if(th){ setTheme(th.dataset.th); render(true); return; }
   if(e.target.closest('.layer')) return;
-  const b=e.target.closest('[data-act],[data-board],[data-bfilter],[data-btipo],[data-ctipo],[data-rfilter],[data-ntipo],[data-rgrp],[data-kfilter],[data-csin]'); if(!b) return;
+  const b=e.target.closest('[data-act],[data-board],[data-bfilter],[data-btipo],[data-ctipo],[data-rfilter],[data-ntipo],[data-rgrp],[data-kfilter],[data-csin],[data-ccerr]'); if(!b) return;
   if(b.dataset.board){ S.boardSet=b.dataset.board; S.boardTipo=''; render(true); return; }
   if(b.dataset.bfilter){ S.boardFilter=b.dataset.bfilter; render(true); return; }
   if(b.dataset.btipo!==undefined){ S.boardTipo=b.dataset.btipo; render(true); return; }
@@ -819,6 +824,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.rgrp!==undefined){ S.rgrp=b.dataset.rgrp; render(true); return; }
   if(b.dataset.kfilter!==undefined){ S.kfilter=b.dataset.kfilter; S.kmore=false; render(true); return; }
   if(b.dataset.csin){ S.csin=!S.csin; render(true); return; }
+  if(b.dataset.ccerr){ S.ccerr=!S.ccerr; render(true); return; }
   if(b.dataset.ntipo){ if(b.disabled) return; const fid=(document.getElementById('cform')||{dataset:{}}).dataset.id; keepForm(()=>{ if(fid) S.editTipo={id:fid,t:b.dataset.ntipo}; else S.newTipo=b.dataset.ntipo; }); return; }
   const act=b.dataset.act; const c=b.dataset.id?byId(b.dataset.id):null;
   if(b.dataset.id && !c && act!=='delclient') { toast('Este cliente ya no existe.'); return; }
