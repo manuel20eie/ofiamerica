@@ -1,4 +1,4 @@
-// "Reporte para la dueña": Excel con el mismo formato de CLIENTES FOCUS.xlsx
+// "Reporte de Estado": Excel con el mismo formato de CLIENTES FOCUS.xlsx
 // (hoja Clientes con tabla y hoja Resumen con conteos). Usa ExcelJS para poder dar formato.
 // Recibe filas ya calculadas por la app, para poder probarlo también fuera del navegador.
 
@@ -22,13 +22,13 @@ export const COLS = [
  *   estado = 'Pendiente' | 'Completado' | 'Dado de baja'
  * hoy: 'AAAA-MM-DD'. anticipo: días para "Por vencer" (30 en el original).
  */
-export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
+export async function buildReporteEstado(ExcelJS, rows, hoy, anticipo = 30) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'OfiAmérica · Gestión de clientes';
   wb.created = new Date();
   const ws = wb.addWorksheet('Clientes', { views: [{ state: 'frozen', xSplit: 2, ySplit: 4, topLeftCell: 'C5', activeCell: 'C5' }] });
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
-  ws.getCell('A1').value = 'CARTERA DE CLIENTES – FOCUS';
+  ws.getCell('A1').value = 'REPORTE DE ESTADO – CARTERA DE CLIENTES';
   ws.getCell('A1').font = { bold: true, size: 14, color: { argb: AZUL } };
   ws.getCell('A2').value = 'Actualizado al ' + ddmmyyyy(hoy);
   ws.getCell('A2').font = { size: 9 };
@@ -78,7 +78,7 @@ export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
   // Hoja Resumen: conteos con fórmulas sobre la hoja Clientes (se recalculan si se edita).
   const rs = wb.addWorksheet('Resumen');
   rs.getColumn(1).width = 28; rs.getColumn(2).width = 12;
-  rs.getCell('A1').value = 'RESUMEN DE CARTERA'; rs.getCell('A1').font = { bold: true, size: 14 };
+  rs.getCell('A1').value = 'REPORTE DE ESTADO – RESUMEN'; rs.getCell('A1').font = { bold: true, size: 14 };
   rs.getCell('A2').value = 'Al ' + ddmmyyyy(hoy);
   ['Indicador', 'Cantidad'].forEach((t, i) => { const c = rs.getRow(4).getCell(i + 1); c.value = t; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = fill(AZUL); c.alignment = { horizontal: 'center' }; });
   const R = col => `Clientes!${col}${first}:${col}${last}`;

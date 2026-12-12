@@ -540,7 +540,7 @@ V.reporte = () => {
   const series=months.slice(-6).map(([yy,mm])=>({yy,mm,v:monthStats(yy,mm).cerrados.length})); const mx=Math.max(1,...series.map(s=>s.v));
   const tile=(l,v,n,cls)=>`<div class="kpi ${cls||''}"><span class="l">${l}</span><span class="v">${v}</span><span class="n">${n}</span></div>`;
   const isCur = y===t.getFullYear()&&m===t.getMonth();
-  return top('Reporte mensual',`<button class="btn" data-act="duena">${ico('description')}<span class="hide-sm">Reporte para la dueña</span></button><button class="btn" data-act="export" data-what="reporte">${ico('dl')}<span class="hide-sm">Exportar a Excel</span></button>`) + `<div class="content">
+  return top('Reporte mensual',`<button class="btn" data-act="estado">${ico('description')}<span class="hide-sm">Reporte de Estado</span></button><button class="btn" data-act="export" data-what="reporte">${ico('dl')}<span class="hide-sm">Exportar a Excel</span></button>`) + `<div class="content">
   <div class="toolbar"><div class="field" style="flex-direction:row;align-items:center;gap:8px"><label for="rmonth">Mes</label><select class="inp" id="rmonth" style="width:auto">${months.slice().reverse().map(([yy,mm])=>`<option value="${yy}-${mm}" ${yy===y&&mm===m?'selected':''}>${MESL[mm]} ${yy}</option>`).join('')}</select></div>
     <span class="sp"></span><span class="pill">${isCur?'Mes en curso · al '+fdate(TODAY_ISO):'Cierre al '+fdate(iso(new Date(y,m+1,0)))}</span></div>
   <div class="kpis kpis3">
@@ -579,7 +579,7 @@ V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px"
     <div style="display:flex;gap:10px">${ico('win','style="width:26px;height:26px;color:var(--accent)"')}<div><b>Windows</b><ol style="margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px"><li>Abre esta página en Edge o Chrome.</li><li>Pulsa el ícono "Instalar" en la barra de direcciones.</li><li>Queda en el menú Inicio como un programa más.</li></ol></div></div></div>
     <div class="bd" style="border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--muted);font-size:13px;flex:1;min-width:200px">Versión ${__APP_VERSION__}. Las mejoras llegan solas: al abrir la app, si hay una versión nueva, se actualiza en segundos.</span><button class="btn sm" data-act="checkupd">${ico('sync','style="width:16px;height:16px"')}Buscar actualización</button></div></section>
   <section class="card"><div class="hd"><h2>Datos y respaldo</h2></div><div class="list">
-    <div class="row"><div class="main-t"><div class="t">Reporte para la dueña</div><div class="s">Excel con el formato de CLIENTES FOCUS: cartera y resumen</div></div><div class="r"><button class="btn sm" data-act="duena">Descargar</button></div></div>
+    <div class="row"><div class="main-t"><div class="t">Reporte de Estado</div><div class="s">Excel con el formato de CLIENTES FOCUS: cartera y resumen</div></div><div class="r"><button class="btn sm" data-act="estado">Descargar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Exportar todo a Excel</div><div class="s">Clientes, contratos, bitácora y facturas, en cualquier momento</div></div><div class="r"><button class="btn sm" data-act="export" data-what="todo">${ico('dl')}Exportar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Descargar respaldo completo</div><div class="s">Archivo con toda la información, para guardarlo donde quieras</div></div><div class="r"><button class="btn sm" data-act="backup">${ico('dl')}Descargar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Cerrar sesión</div><div class="s">${MODE==='local'?'Modo local de prueba: los datos quedan solo en este equipo':'Los datos quedan guardados en la nube'}</div></div><div class="r"><button class="btn sm" data-act="logout">${ico('out')}Salir</button></div></div></div></section></div>`;
@@ -898,8 +898,8 @@ function ajustesExtra(){
 }
 
 
-/* Reporte para la dueña (formato CLIENTES FOCUS) */
-function duenaRow(c){
+/* Reporte de Estado (formato CLIENTES FOCUS) */
+function estadoRow(c){
   const k=curK(c); const ven=k?kVenc(k):''; const m=k?(PM[k.periodo]||12):12;
   const ini=k?((k.renov||[]).length?addMonths(ven,-m):k.inicio):'';
   const obs=[];
@@ -914,13 +914,13 @@ function duenaRow(c){
   return {razon:nombre(c),rut:c.rut,rep:c.rep,repRut:c.repRut,tel:c.tel||c.wa,email:c.email,desde:c.clienteDesde||'',inicio:ini,meses:m,duracion:k?k.periodo:(c.periodo||''),vence:ven,susp:!!(k&&kStat(k)==='susp'),
     tipoTramite:TIPO[c.tipo],estado:c.tipo==='D'?'Dado de baja':isFin(c)?'Completado':'Pendiente',obs:obs.join(' · ')};
 }
-async function exportDuena(){
-  toast('Preparando el reporte…');
-  const [{default:ExcelJS},{buildReporteDuena}] = await Promise.all([import('exceljs'),import('./reporteDuena.js')]);
+async function exportEstado(){
+  toast('Preparando el Reporte de Estado…');
+  const [{default:ExcelJS},{buildReporteEstado}] = await Promise.all([import('exceljs'),import('./reporteEstado.js')]);
   const est={Pendiente:0,Completado:1,'Dado de baja':2};
-  const rows=S.clients.map(duenaRow).sort((a,b)=>est[a.estado]-est[b.estado]||a.razon.localeCompare(b.razon));
-  const buf=await buildReporteDuena(ExcelJS,rows,TODAY_ISO,S.set.anticipo||30);
-  deliver(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'CLIENTES FOCUS '+TODAY_ISO.split('-').reverse().join('-')+'.xlsx');
+  const rows=S.clients.map(estadoRow).sort((a,b)=>est[a.estado]-est[b.estado]||a.razon.localeCompare(b.razon));
+  const buf=await buildReporteEstado(ExcelJS,rows,TODAY_ISO,S.set.anticipo||30);
+  deliver(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Reporte de Estado '+TODAY_ISO.split('-').reverse().join('-')+'.xlsx');
 }
 
 /* Excel: hojas nuevas */
@@ -1243,7 +1243,7 @@ document.addEventListener('click',e=>{
   else if(act==='note'){ const t=document.getElementById('note-new'); const v=t.value.trim(); if(!v){ t.focus(); return; } note(c,TODAY_ISO,v); save(c); render(true); toast('Nota agregada'); }
   else if(act==='delnote'){ const i=Number(b.dataset.i); confirmModal('Borrar nota','"'+esc(String(c.notas[i].t).slice(0,120))+'"','Borrar',()=>{ c.notas.splice(i,1); save(c); render(true); toast('Nota borrada'); }); }
   else if(act==='editdate'){ S.editDate=b.dataset.key; render(true); const hi=b.dataset.key.split(':')[1]; const inp=document.getElementById('ed-'+hi); if(inp) inp.focus(); }
-  else if(act==='duena'){ exportDuena().catch(err=>{ console.error(err); toast('No se pudo crear el reporte.'); }); }
+  else if(act==='estado'){ exportEstado().catch(err=>{ console.error(err); toast('No se pudo crear el reporte.'); }); }
   else if(act==='export'){ exportXlsx(b.dataset.what).catch(err=>{ console.error(err); toast('No se pudo crear el archivo.'); }); }
   else if(act==='backup'){ backup(); }
   else if(act==='kmore'){ S.kmore=true; render(true); }
