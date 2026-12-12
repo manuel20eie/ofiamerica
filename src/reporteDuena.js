@@ -12,14 +12,14 @@ const diff = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);
 export const COLS = [
   ['N°', 5], ['Razón social', 36], ['RUT empresa', 14], ['Representante legal', 34], ['RUT representante', 15],
   ['Teléfono', 17], ['Correo', 34], ['Contrato inicial', 13], ['Inicio contrato', 13], ['Duración', 11],
-  ['Vencimiento', 13], ['Días para vencer', 10], ['Estado contrato', 13], ['Tipo de trámite', 19],
+  ['Vencimiento', 13], ['Días para vencer', 10], ['Estado contrato', 13], ['Tipo de cliente', 20],
   ['Estado trámite', 14], ['Observaciones / próxima acción', 40]
 ];
 
 /**
  * rows: [{razon,rut,rep,repRut,tel,email,desde,inicio,meses,duracion,vence,susp,tipoTramite,estado,obs}]
  *   inicio = inicio del período vigente (ISO), meses = 12/6/3, vence = vencimiento (ISO, para el valor guardado)
- *   estado = 'Pendiente' | 'Completado' | 'Baja'
+ *   estado = 'Pendiente' | 'Completado' | 'Dado de baja'
  * hoy: 'AAAA-MM-DD'. anticipo: días para "Por vencer" (30 en el original).
  */
 export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
@@ -73,7 +73,7 @@ export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
   }
   const rule = (col, text, argb, p) => ({ type: 'expression', priority: p, formulae: [`$${col}${first}="${text}"`], style: { fill: fill(argb) } });
   ws.addConditionalFormatting({ ref: `M${first}:M${last}`, rules: [rule('M', 'Vencido', ROJO, 1), rule('M', 'Por vencer', AMARILLO, 2), rule('M', 'Vigente', VERDE, 3), rule('M', 'Suspendido', GRIS, 4)] });
-  ws.addConditionalFormatting({ ref: `O${first}:O${last}`, rules: [rule('O', 'Pendiente', AMARILLO, 5), rule('O', 'Completado', VERDE, 6), rule('O', 'Aprobada', VERDE, 7), rule('O', 'Baja', GRIS, 8)] });
+  ws.addConditionalFormatting({ ref: `O${first}:O${last}`, rules: [rule('O', 'Pendiente', AMARILLO, 5), rule('O', 'Completado', VERDE, 6), rule('O', 'Aprobada', VERDE, 7), rule('O', 'Dado de baja', GRIS, 8)] });
 
   // Hoja Resumen: conteos con fórmulas sobre la hoja Clientes (se recalculan si se edita).
   const rs = wb.addWorksheet('Resumen');
@@ -85,7 +85,7 @@ export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
   const cnt = (f) => rows.filter(f).length;
   const kst = r => { if (r.susp) return 'Suspendido'; if (!r.vence) return ''; const d = diff(hoy, r.vence); return d < 0 ? 'Vencido' : d <= anticipo ? 'Por vencer' : 'Vigente'; };
   const items = [
-    ['Total clientes (sin bajas)', `COUNTA(${R('B')})-COUNTIF(${R('O')},"Baja")`, cnt(r => r.estado !== 'Baja')],
+    ['Total clientes (sin dados de baja)', `COUNTA(${R('B')})-COUNTIF(${R('O')},"Dado de baja")`, cnt(r => r.estado !== 'Dado de baja')],
     ['Contratos anuales', `COUNTIF(${R('J')},"Anual")`, cnt(r => r.duracion === 'Anual')],
     ['Contratos semestrales', `COUNTIF(${R('J')},"Semestral")`, cnt(r => r.duracion === 'Semestral')],
     ['Contratos trimestrales', `COUNTIF(${R('J')},"Trimestral")`, cnt(r => r.duracion === 'Trimestral')],
@@ -94,9 +94,10 @@ export async function buildReporteDuena(ExcelJS, rows, hoy, anticipo = 30) {
     [`Por vencer (≤ ${anticipo} días)`, `COUNTIF(${R('M')},"Por vencer")`, cnt(r => kst(r) === 'Por vencer')],
     ['Vencidos', `COUNTIF(${R('M')},"Vencido")`, cnt(r => kst(r) === 'Vencido')],
     null,
-    ['Clientes nuevos', `COUNTIF(${R('N')},"Cliente nuevo")`, cnt(r => r.tipoTramite === 'Cliente nuevo')],
+    ['Clientes con empresa', `COUNTIF(${R('N')},"Cliente con empresa")`, cnt(r => r.tipoTramite === 'Cliente con empresa')],
+    ['Clientes sin empresa', `COUNTIF(${R('N')},"Cliente sin empresa")`, cnt(r => r.tipoTramite === 'Cliente sin empresa')],
     ['Cambios de dirección', `COUNTIF(${R('N')},"Cambio de dirección")`, cnt(r => r.tipoTramite === 'Cambio de dirección')],
-    ['Bajas', `COUNTIF(${R('O')},"Baja")`, cnt(r => r.estado === 'Baja')],
+    ['Dados de baja', `COUNTIF(${R('O')},"Dado de baja")`, cnt(r => r.estado === 'Dado de baja')],
     ['Trámites pendientes', `COUNTIF(${R('O')},"Pendiente")`, cnt(r => r.estado === 'Pendiente')],
     ['Clientes sin teléfono', `COUNTBLANK(${R('F')})`, cnt(r => !r.tel)]
   ];
