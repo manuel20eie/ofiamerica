@@ -37,14 +37,14 @@ function normRut(v){
 const rutKey = v => String(v||'').toUpperCase().replace(/[^0-9K]/g,'');
 
 /* ---------- Íconos ---------- */
-const I = {home:'home',board:'view_kanban',users:'group',move:'location_on',invoice:'receipt_long',report:'bar_chart',gear:'settings',search:'search',plus:'add',back:'chevron_left',check:'check',edit:'edit',clock:'schedule',alert:'warning',cal:'calendar_month',lock:'lock',dl:'download',more:'more_horiz',x:'close',out:'logout',phone:'smartphone',win:'desktop_windows',link:'link',trash:'delete',cloud:'cloud_off',sync:'sync',key:'key',person:'person'};
+const I = {home:'home',board:'view_kanban',users:'group',move:'location_on',invoice:'receipt_long',report:'bar_chart',gear:'settings',search:'search',plus:'add',back:'chevron_left',check:'check',edit:'edit',clock:'schedule',alert:'warning',cal:'calendar_month',lock:'lock',dl:'download',more:'more_horiz',x:'close',out:'logout',phone:'smartphone',win:'desktop_windows',link:'link',trash:'delete',cloud:'cloud_off',sync:'sync',key:'key',person:'person',chat:'chat',wa:'chat',mail:'mail',gavel:'gavel',badge:'badge',person_search:'person_search',inbox:'inbox',copy:'content_copy',send:'send'};
 const ico = (n,extra='') => { extra=extra.replace(/width:(\d+)px;height:\d+px;?/,'font-size:$1px;').replace(/stroke:[^;"]+;?/,''); return `<span class="ico" aria-hidden="true" ${extra}>${I[n]||n}</span>`; };
 const LOGO = `<img src="${import.meta.env.BASE_URL}logo.png" width="34" height="34" alt="" style="flex:none">`;
 
 /* ---------- Etapas ---------- */
 const PM = {Anual:12,Semestral:6,Trimestral:3};
 const TIPO = {A:'Nuevo con empresa',B:'Nuevo sin empresa',C:'Existente que acepta el cambio',D:'Existente que no continúa'};
-const DEF_SETTINGS = {plazo:3, anticipo:30, nuevaDir:'Membrillar 230', montos:{Anual:80910, Semestral:53940, Trimestral:0}};
+const DEF_SETTINGS = {plazo:3, anticipo:30, nuevaDir:'Membrillar 230', montos:{Anual:80910, Semestral:53940, Trimestral:0}, giros:'venta, ventas, comercialización, comercio al por menor, cripto, criptomonedas, bitcoin, activos digitales, casa de cambio', correoSueltos:[]};
 const ST = {
   transf:{l:'Transferencia confirmada',w:'ofi'},
   esp_empresa:{l:'Esperando que constituya la empresa',w:'cli'},
@@ -55,6 +55,7 @@ const ST = {
   firma_cli:{l:'Firmado por el cliente',w:'ofi'},
   firma_ofi:{l:'Firmado por OfiAmérica',w:'ofi'},
   firma_doc:{l:'Firmado por OfiAmérica y documentación enviada',w:'ofi'},
+  rech_ab:{l:'El SII rechazó la acreditación del domicilio',w:'ofi'},
   doc_env:{l:'Documentación enviada · trámite en el SII',w:'sii'},
   aprobado:{l:'Dirección aprobada por el SII',w:'ofi'},
   facturado:{l:'Facturado · caso cerrado',w:null,fin:true},
@@ -70,16 +71,16 @@ const ST = {
   notificado:{l:'Cliente notificado · caso cerrado',w:null,fin:true},
   baja:{l:'Baja registrada',w:null,fin:true}
 };
-const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',firma_doc:'Por facturar',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',sii_c:'Esperando SII',sii_rech:'Rechazo SII',cambiado:'Aprobado SII',notificado:'Notificado',baja:'Baja'};
+const SHORT = {transf:'Transferencia',esp_empresa:'Esperando empresa',sol_datos:'Datos solicitados',datos_ok:'Datos recibidos',contrato_env:'Contrato enviado',observ:'Observaciones',firma_cli:'Firmó cliente',firma_ofi:'Firmó OfiAmérica',firma_doc:'Por facturar',rech_ab:'Rechazo SII',doc_env:'Trámite SII',aprobado:'Aprobado SII',facturado:'Facturado',por_contactar:'Por contactar',contactado:'Contactado',acepta:'Acepta',contrato_env_c:'Contrato enviado',firmado_c:'Firmado',clave:'Clave recibida',sii_c:'Esperando SII',sii_rech:'Rechazo SII',cambiado:'Aprobado SII',notificado:'Notificado',baja:'Baja'};
 const stLabel = k => k==='cambiado' ? 'SII aprobó el cambio a '+S.set.nuevaDir : (ST[k]?ST[k].l:k);
-const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','facturado'];
+const ORDER_A = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','rech_ab','facturado'];
 // Camino anterior del caso A (con pasos del SII): solo para clientes que ya iban en él.
 const ORDER_A_OLD = ['transf','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const OLD_KEYS = ['firma_ofi','doc_env','aprobado'];
-const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','facturado'];
+const ORDER_B = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_doc','rech_ab','facturado'];
 const ORDER_B_OLD = ['transf','esp_empresa','sol_datos','datos_ok','contrato_env','observ','firma_cli','firma_ofi','doc_env','aprobado','facturado'];
 const ORDER_C = ['por_contactar','contactado','acepta','contrato_env_c','firmado_c','clave','sii_c','sii_rech','cambiado','notificado'];
-const LOOPS = ['observ','sii_rech'];
+const LOOPS = ['observ','sii_rech','rech_ab'];
 const startStages = t => (t==='A'?ORDER_A:t==='B'?ORDER_B:ORDER_C).filter(k=>!LOOPS.includes(k)&&k!=='facturado');
 const isOld = c => (c.hist||[]).some(h=>OLD_KEYS.includes(h.k));
 const orderFor = c => c.tipo==='A'?(isOld(c)?ORDER_A_OLD:ORDER_A):c.tipo==='B'?(isOld(c)?ORDER_B_OLD:ORDER_B):ORDER_C;
@@ -91,7 +92,8 @@ const ACTIONS = {
   contrato_env: () => [{l:'El cliente firmó',to:'firma_cli'},{l:'El cliente envió observaciones',to:'observ',sec:true}],
   observ: () => [{l:'Corregí y reenvié el contrato',to:'contrato_env'}],
   firma_cli: c => (c.tipo==='A'||c.tipo==='B') ? [{l:'Firmé por OfiAmérica y envié la documentación',to:'firma_doc'}] : [{l:'Firmé por OfiAmérica',to:'firma_ofi'}],
-  firma_doc: () => [{l:'Registrar factura',to:'facturado',modal:'factura'}],
+  firma_doc: () => [{l:'Registrar factura',to:'facturado',modal:'factura'},{l:'El SII rechazó la acreditación',to:'rech_ab',sec:true,modal:'rech'}],
+  rech_ab: () => [{l:'Corregí (firma nueva) y reenvié la documentación',to:'firma_doc'}],
   firma_ofi: () => [{l:'Envié la documentación complementaria',to:'doc_env'}],
   doc_env: () => [{l:'El SII aprobó la dirección',to:'aprobado'}],
   aprobado: () => [{l:'Registrar factura',to:'facturado',modal:'factura'}],
@@ -112,7 +114,7 @@ const SIN_RESP = ['esp_empresa','sol_datos','contactado','firmado_c'];
 /* ---------- Estado ---------- */
 const lsGet = (k,d) => { try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(_){ return d; } };
 const lsSet = (k,v) => { try{ localStorage.setItem(k,v); }catch(_){} };
-const S = { clients:[], set:JSON.parse(JSON.stringify(DEF_SETTINGS)), user:null, loaded:false, boardSet:'AB', tipOff:lsGet('ofi-tipoff','')==='1', theme:lsGet('ofi-theme','system') };
+const S = { clients:[], prospects:[], set:JSON.parse(JSON.stringify(DEF_SETTINGS)), user:null, loaded:false, boardSet:'AB', tipOff:lsGet('ofi-tipoff','')==='1', theme:lsGet('ofi-theme','system') };
 
 // Clientes A/B que iban en el camino antiguo (pasos del SII) y aún no se facturan:
 // pasan a la etapa nueva "Firmado por OfiAmérica y documentación enviada".
@@ -140,8 +142,8 @@ function normClient(c){
   const n=normClient0(c); if(migrateAB(n)) n._mig=true; return n;
 }
 function normClient0(c){
-  return Object.assign({tipo:'A',origen:'nuevo',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',clienteDesde:'',plan:'',monto:0,periodo:'Anual',transf:null,obs:'',obsF:'',enlace:'',hist:[{k:'transf',f:TODAY_ISO}],stage:'transf',notas:[],factura:null,baja:null,clave:false,contratos:[],susp:false},c,
-    {anexos:anexosOf(c), notas:Array.isArray(c.notas)?c.notas:[], pagos:Array.isArray(c.pagos)?c.pagos:[], contratos:Array.isArray(c.contratos)?c.contratos.map(k=>Object.assign({renov:[],pa:null,folio:'',monto:0},k)):[], hist:Array.isArray(c.hist)&&c.hist.length?c.hist:[{k:c.stage||'transf',f:TODAY_ISO}]});
+  return Object.assign({tipo:'A',origen:'nuevo',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',clienteDesde:'',plan:'',monto:0,periodo:'Anual',transf:null,obs:'',obsF:'',enlace:'',hist:[{k:'transf',f:TODAY_ISO}],stage:'transf',notas:[],factura:null,baja:null,clave:false,contratos:[],susp:false,wa:'',intermediario:'',claveF:'',claveBorrada:'',claveAviso:''},c,
+    {anexos:anexosOf(c), notas:Array.isArray(c.notas)?c.notas:[], pagos:Array.isArray(c.pagos)?c.pagos:[], peticiones:Array.isArray(c.peticiones)?c.peticiones:[], correo:Array.isArray(c.correo)?c.correo:[], rechazos:Array.isArray(c.rechazos)?c.rechazos:[], contratos:Array.isArray(c.contratos)?c.contratos.map(k=>Object.assign({renov:[],pa:null,folio:'',monto:0},k)):[], hist:Array.isArray(c.hist)&&c.hist.length?c.hist:[{k:c.stage||'transf',f:TODAY_ISO}]});
 }
 const me = () => { if(!S.user) return ''; if(S.user.name) return S.user.name; const n=S.user.email.split('@')[0].split(/[._-]/)[0]; return n.charAt(0).toUpperCase()+n.slice(1); };
 const initials = () => { const n=me().trim(); if(!n) return '·'; const p=n.split(/\s+/); return ((p[0]||'')[0]+((p[1]||'')[0]||'')).toUpperCase(); };
@@ -194,7 +196,7 @@ const DATOS_CONTRATO = [['razon','Razón social'],['rut','RUT de la empresa'],['
 const faltan = c => DATOS_CONTRATO.filter(([k])=>!c[k] || (k==='razon'&&String(c.razon).startsWith('Por constituir'))).map(([,l])=>l);
 const datosPill = c => { const f=faltan(c); return f.length? `<span class="pill warn" title="Faltan: ${esc(f.join(', '))}">Datos de contrato: faltan ${f.length}</span>` : '<span class="pill ok">Datos de contrato completos</span>'; };
 const contactoPill = c => sinContacto(c) ? '<span class="pill warn">Sin contacto</span>' : '';
-const colOfStage = k => k==='observ'?'contrato_env':k==='sii_rech'?'sii_c':k;
+const colOfStage = k => k==='observ'?'contrato_env':k==='sii_rech'?'sii_c':k==='rech_ab'?'firma_doc':k;
 const sinFacturar = () => S.clients.filter(c=>c.stage==='aprobado'||c.stage==='firma_doc');
 const listoDesde = c => (c.stage==='firma_doc'?'Documentación enviada el ':'Aprobada el ')+fdate(last(c).f);
 const atrasados = () => S.clients.filter(isLate).sort((a,b)=>daysIn(b)-daysIn(a));
@@ -269,6 +271,7 @@ V.inicio = () => {
         <a class="row" href="#contratos-venc"><div class="main-t"><div class="t">${vencL.length} ${vencL.length===1?'contrato vencido':'contratos vencidos'} sin renovar</div><div class="s">Reciben el aviso de cambio de dirección; si no renuevan, se inicia la PA</div></div><div class="r">${ico('back','style="transform:rotate(180deg)"')}</div></a></div></section>
     </div>
   </div>
+  ${seguimientoCard()}
   <section class="card"><div class="hd"><h2>Movimientos recientes</h2><span class="sp"></span></div>
     <div class="list">${act.slice(0,6).map(({c,h})=>`<a class="row" href="#cliente-${c.id}">${tchip(c.tipo)}<div class="main-t"><div class="t">${esc(nombre(c))}</div><div class="s">${esc(stLabel(h.k))}</div></div><div class="r"><span class="s" style="color:var(--muted);font-size:12.5px">${fshort(h.f)}</span></div></a>`).join('')||'<div class="empty">Aquí aparecerán los últimos pasos registrados.</div>'}</div></section>
   </div>`;
@@ -280,10 +283,10 @@ V.tablero = (onlyLate) => {
   let cs = S.clients.filter(c=> set==='AB'?(c.tipo==='A'||c.tipo==='B'):set==='C'?c.tipo==='C':c.tipo==='D');
   if(S.boardTipo && set==='AB') cs=cs.filter(c=>c.tipo===S.boardTipo);
   if(f==='late') cs=cs.filter(isLate); else if(f==='ofi') cs=cs.filter(c=>waitOf(c)==='ofi'); else if(f==='cli') cs=cs.filter(c=>waitOf(c)==='cli'||waitOf(c)==='sii');
-  const colOf = c => c.stage==='observ'?'contrato_env':c.stage==='sii_rech'?'sii_c':c.stage;
+  const colOf = c => colOfStage(c.stage);
   const cols = order.map(k=>{ const items=cs.filter(c=>colOf(c)===k).sort((a,b)=>daysIn(b)-daysIn(a)); const cap=k==='por_contactar'?6:30;
     return `<div class="col"><div class="ch"><span>${SHORT[k]}</span>${ST[k].w?`<span class="w">${ST[k].w==='ofi'?'· tú':ST[k].w==='sii'?'· SII':'· cliente'}</span>`:''}<span class="c">${items.length}</span></div>
-      <div class="cards">${items.slice(0,cap).map(c=>`<div class="kc ${isLate(c)?'late':''}" data-go="cliente-${c.id}" style="cursor:pointer"><div class="t">${tchip(c.tipo)}<span>${esc(nombre(c))}</span></div><div class="m">${c.stage==='observ'?'<span class="pill warn">Con observaciones</span>':c.stage==='sii_rech'?'<span class="pill bad">Rechazado por el SII</span>':''}${daysPill(c)}${c.tipo==='D'&&c.baja?`<span class="pill">${esc(c.baja.t)}</span>`:''}</div>${!isFin(c)?`<button class="btn sm" data-act="quick" data-id="${c.id}" style="align-self:flex-start">${ico('check','style="width:14px;height:14px"')}Avanzar</button>`:''}</div>`).join('')}
+      <div class="cards">${items.slice(0,cap).map(c=>`<div class="kc ${isLate(c)?'late':''}" data-go="cliente-${c.id}" style="cursor:pointer"><div class="t">${tchip(c.tipo)}<span>${esc(nombre(c))}</span></div><div class="m">${c.stage==='observ'?'<span class="pill warn">Con observaciones</span>':c.stage==='sii_rech'||c.stage==='rech_ab'?'<span class="pill bad">Rechazado por el SII</span>':''}${(c.peticiones||[]).some(x=>x.estado!=='cerrada')?'<span class="pill">Petición SII</span>':''}${daysPill(c)}${c.tipo==='D'&&c.baja?`<span class="pill">${esc(c.baja.t)}</span>`:''}</div>${!isFin(c)?`<button class="btn sm" data-act="quick" data-id="${c.id}" style="align-self:flex-start">${ico('check','style="width:14px;height:14px"')}Avanzar</button>`:''}</div>`).join('')}
       ${items.length>cap?`<a class="link" style="padding:4px 4px 2px;font-size:12.5px" href="${k==='baja'?'#clientes':'#cambio'}">+${items.length-cap} más en ${k==='baja'?'Clientes':'Cambio de dirección'}</a>`:''}</div></div>`; }).join('');
   const seg=(v,l)=>`<button class="chip" aria-pressed="${set===v}" data-board="${v}">${l}</button>`;
   const fl=(v,l)=>`<button class="chip" aria-pressed="${f===v}" data-bfilter="${v}">${l}</button>`;
@@ -299,18 +302,19 @@ V.tablero = (onlyLate) => {
 V.clientes = () => {
   const q=(S.q||'').toLowerCase().trim(); const t=S.ctipo||'';
   let cs=S.clients.filter(c=>!t||c.tipo===t);
-  if(q){ const qk=rutKey(q); cs=cs.filter(c=>[c.razon,c.fantasia,c.contacto,c.rep,c.rut,c.repRut,c.email,c.obs||''].join(' ').toLowerCase().includes(q) || (qk.length>=4 && (rutKey(c.rut).includes(qk)||rutKey(c.repRut).includes(qk)))); }
+  if(q){ const qk=rutKey(q); cs=cs.filter(c=>[c.razon,c.fantasia,c.contacto,c.rep,c.rut,c.repRut,c.email,c.obs||'',c.intermediario||'',c.tel||'',c.wa||''].join(' ').toLowerCase().includes(q) || (qk.length>=4 && (rutKey(c.rut).includes(qk)||rutKey(c.repRut).includes(qk)))); }
   if(S.csin) cs=cs.filter(sinContacto);
+  if(S.cint) cs=cs.filter(c=>(c.intermediario||'')===S.cint);
   if(S.ccerr) cs=cs.filter(esCerrado);
   cs.sort((a,b)=>(S.ccerr?(alDia(a)-alDia(b)):0)||(a.origen===b.origen?0:a.origen==='nuevo'?-1:1)||nombre(a).localeCompare(nombre(b)));
   const nAlDia=S.ccerr?cs.filter(alDia).length:0;
   const ch=(v,l)=>`<button class="chip" aria-pressed="${t===v}" data-ctipo="${v}">${l}</button>`;
   return top('Clientes',`<button class="btn" data-act="export" data-what="clientes" aria-label="Exportar a Excel">${ico("dl")}<span class="hide-sm">Exportar a Excel</span></button><a class="btn pri" href="#nuevo">${ico('plus')}<span class="hide-sm">Nuevo cliente</span></a>`) + `<div class="content">
     <div class="toolbar"><div class="search" style="width:100%;max-width:420px">${ico('search')}<input id="q-clientes" type="search" placeholder="Buscar por nombre, empresa o RUT" value="${esc(S.q||'')}" aria-label="Buscar clientes"></div><span class="sp"></span>
-      <div class="chips">${ch('','Todos')}${ch('A','A · Con empresa')}${ch('B','B · Sin empresa')}${ch('C','C · Cambio')}${ch('D','D · No continúan')}<button class="chip" aria-pressed="${!!S.csin}" data-csin="1">Sin contacto</button><button class="chip" aria-pressed="${!!S.ccerr}" data-ccerr="1">Cerrados y al día</button></div></div>
+      <div class="chips">${ch('','Todos')}${ch('A','A · Con empresa')}${ch('B','B · Sin empresa')}${ch('C','C · Cambio')}${ch('D','D · No continúan')}<button class="chip" aria-pressed="${!!S.csin}" data-csin="1">Sin contacto</button><button class="chip" aria-pressed="${!!S.ccerr}" data-ccerr="1">Cerrados y al día</button>${intermediarios().length?`<select class="inp" id="cint" aria-label="Filtrar por intermediario" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">Todos los intermediarios</option>${intermediarios().map(x=>`<option ${S.cint===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`:''}</div></div>
     <section class="card"><div class="hd"><h2>${cs.length} ${cs.length===1?'cliente':'clientes'}${S.ccerr?' con el caso cerrado':''}</h2>${S.ccerr&&cs.length?`<span class="sub" style="display:inline">${nAlDia} al día${cs.length-nAlDia?' · '+(cs.length-nAlDia)+' con algo pendiente (arriba)':''}</span>`:''}</div>
     <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Empresa y representante</th><th>RUT</th><th>Tipo</th><th>Etapa</th><th>En etapa</th><th>Contrato</th></tr></thead><tbody>
-    ${cs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">${c.rep?esc(c.rep):'Sin representante registrado'}${c.email?' · '+esc(c.email):''} ${contactoPill(c)}${S.ccerr?' '+cerrPill(c):''}</div>${venceTxt(c)?`<div class="s show-sm" style="color:var(--${venceCls(c)==='ok'?'muted':venceCls(c)})">${venceTxt(c)}</div>`:''}</td>
+    ${cs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">${c.rep?esc(c.rep):'Sin representante registrado'}${c.email?' · '+esc(c.email):''}${c.intermediario?' · vía '+esc(c.intermediario):''} ${contactoPill(c)}${giroPill(c)}${S.ccerr?' '+cerrPill(c):''}</div>${venceTxt(c)?`<div class="s show-sm" style="color:var(--${venceCls(c)==='ok'?'muted':venceCls(c)})">${venceTxt(c)}</div>`:''}</td>
       <td class="mono hide-sm">${c.rut?esc(c.rut):'<span class="s">sin RUT aún</span>'}</td><td class="hide-sm">${tchip(c.tipo)}</td><td>${stagePill(c)}</td><td class="hide-sm">${daysPill(c)||'<span class="s">—</span>'}</td>
       <td class="hide-sm">${curK(c)?kPill(curK(c))+` <span class="s">${fshort(vence(c))} ${parse(vence(c)).getFullYear()}</span>`+(venceTxt(c)?`<div class="s">${venceTxt(c)}</div>`:''):'<span class="s">Al facturar</span>'}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty">${S.clients.length?`No hay clientes que coincidan${q?' con "'+esc(q)+'"':''}.`:'Aún no hay clientes. <a class="link" href="#nuevo">Registra el primero</a>.'}</div></td></tr>`}
     </tbody></table></div></section></div>`;
@@ -343,6 +347,7 @@ V.cliente = (id) => {
      ${c.tipo==='C'&&c.stage==='contactado'?'<div class="note">Si responde que no acepta o no renueva, el cliente pasa al <b>caso D</b> con la fecha y el motivo, y cuenta en el reporte mensual.</div>':''}
      ${c.stage==='datos_ok'||c.stage==='sol_datos'?(faltan(c).length?`<div class="lock">${ico('alert')}<span><b>Datos de contrato incompletos.</b> Faltan: ${esc(faltan(c).join(', '))}. <a class="link" href="#editar-${c.id}">Completar</a></span></div>`:'<div class="note"><b>Datos de contrato completos.</b> Ya puedes redactar el contrato.</div>'):''}
      ${c.stage==='sii_c'?`<div class="note">El SII tiene 3 días para aprobar o rechazar. Si pasan más de ${S.set.plazo} días sin respuesta, el caso aparece en <b>Atrasados</b>.</div>`:''}
+     ${c.stage==='rech_ab'?'<div class="note">Revisa el motivo en "Rechazos del SII". Si el SII no validó la firma electrónica, pide una firma electrónica avanzada o ante notario y vuelve a enviar la documentación.</div>':''}
      ${c.stage==='sii_rech'?'<div class="note">Revisa el motivo del rechazo en la bitácora, corrige y vuelve a enviar la solicitud al SII.</div>':''}
      ${c.stage==='doc_env'?'<div class="note">El trámite ante el SII lo hace el cliente. Marca la aprobación cuando te avise; desde ahí aparecerá en <b>Pendientes de facturar</b>.</div>':''}
      </div></section>`;
@@ -351,10 +356,10 @@ V.cliente = (id) => {
   c.hist.forEach(h=>chk(h.f,'etapa "'+stLabel(h.k)+'"')); c.contratos.forEach((k,i)=>{ chk(k.inicio,'inicio del contrato '+(i+1)); k.renov.forEach((r,j)=>{ chk(r.f,'renovación '+(j+1)+' del contrato '+(i+1)); chk(r.venc,'vencimiento de la renovación '+(j+1)); }); if(k.pa){ chk(k.pa.pend,'PA pendiente'); chk(k.pa.env,'PA enviada'); } });
   chk(c.transf&&c.transf.f,'transferencia'); chk(c.clienteDesde,'cliente desde'); chk(c.factura&&c.factura.f,'factura'); chk(c.baja&&c.baja.f,'baja');
   const enl=safeUrl(c.enlace);
-  return top(esc(nombre(c)),`<a class="btn" href="#editar-${c.id}">${ico('edit')}<span class="hide-sm">Editar datos</span></a>`,true) + `<div class="content">
+  return top(esc(nombre(c)),`${waBtn(waOf(c),'',true)}<button class="btn" data-x="msg" data-id="${c.id}" aria-label="Escribir mensaje">${ico('forum')}<span class="hide-sm">Mensaje</span></button><a class="btn" href="#editar-${c.id}">${ico('edit')}<span class="hide-sm">Editar datos</span></a>`,true) + `<div class="content">
   <div class="fhead"><div style="flex:1;min-width:0"><div class="meta">${tchip(c.tipo)}<span>Caso ${c.tipo} · ${TIPO[c.tipo]}</span>${c.origen==='existente'?'<span class="pill">Cliente existente</span>':'<span class="pill acc">Cliente nuevo</span>'}</div>
     <h2 class="nm" style="margin-top:6px">${esc(nombre(c))}</h2><div class="meta"><span class="mono">${c.rut?'RUT '+esc(c.rut):c.tipo==='B'?'RUT pendiente (empresa por constituir)':'Sin RUT registrado'}</span>${c.fantasia?'<span>· '+esc(c.fantasia)+'</span>':''}${c.clienteDesde?`<span class="pill acc">${ico('cal','style="width:12px;height:12px"')}Cliente desde ${fdate(c.clienteDesde)}${antig(c.clienteDesde)?' · '+antig(c.clienteDesde):''}</span>`:''}</div></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${contactoPill(c)}${curK(c)&&cStat(c)!=='vig'?kPill(curK(c)):''}${porVencer(c)?`<span class="pill warn">${ico('cal','style="width:12px;height:12px"')}Vence en ${dv} días</span>`:''}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${contactoPill(c)}${giroPill(c)}${c.intermediario?`<span class="pill">${ico('badge','style="width:12px;height:12px"')}Vía ${esc(c.intermediario)}</span>`:''}${pagosSinFactura(c).length?'<span class="pill warn">Pago sin factura</span>':''}${curK(c)&&cStat(c)!=='vig'?kPill(curK(c)):''}${porVencer(c)?`<span class="pill warn">${ico('cal','style="width:12px;height:12px"')}Vence en ${dv} días</span>`:''}</div></div>
   ${malas.length?`<div class="lock" style="background:var(--bad-soft);color:var(--bad)">${ico('alert')}<span><b>Hay ${malas.length===1?'una fecha mal escrita':malas.length+' fechas mal escritas'}</b> (año con más de 4 dígitos): ${esc(malas.join(', '))}. Para un contrato: quítalo con el basurero y agrégalo de nuevo con "Agregar contrato". Para una etapa: usa el lápiz junto a su fecha. Para "cliente desde" o la transferencia: "Editar datos".</span></div>`:''}
   <div class="ficha">
     <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
@@ -365,6 +370,7 @@ V.cliente = (id) => {
       <section class="card"><div class="hd"><h2>Etapas</h2><span class="sub">${c.tipo==='D'?'Historial':'Paso '+(Math.max(order.filter(k=>!LOOPS.includes(k)).indexOf(colOfStage(c.stage)),0)+1)+' de '+order.filter(k=>!LOOPS.includes(k)).length}</span><span class="sp"></span>${c.tipo!=='D'?`<label for="setst" style="font-size:12.5px;color:var(--muted)" class="hide-sm">Cambiar etapa</label><select class="inp" id="setst" aria-label="Cambiar etapa" data-setstage="${c.id}" style="width:auto;padding:4px 8px;font-size:12.5px"><option value="">${'Cambiar etapa…'}</option>${order.filter(k=>k!==c.stage).map(k=>`<option value="${k}">${esc(SHORT[k])}</option>`).join('')}</select>`:''}</div>
         ${c.tipo!=='D'?`<div class="steps-h" style="padding-top:12px">${order.filter(k=>!LOOPS.includes(k)).map(k=>{const j=order.indexOf(k);const cj=order.indexOf(c.stage);return `<span class="${j<cj||ST[c.stage].fin?'d':j===cj?'c':''}"></span>`}).join('')}</div>`:''}
         ${timeline(c)}</section>
+      ${rechazosCard(c)}
       <section class="card"><div class="hd"><h2>Bitácora</h2><span class="sub">notas con fecha, para no buscar en el correo</span></div><div class="bd" style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><textarea class="inp" id="note-new" aria-label="Nueva nota" placeholder="Ej.: Le reenvié el contrato; pidió cambiar la cláusula 3" style="flex:1;min-width:200px;min-height:44px"></textarea><button class="btn pri" data-act="note" data-id="${c.id}">Agregar nota</button></div>
         <div class="log">${c.notas.map((n,i)=>({n,i})).reverse().map(({n,i})=>`<div class="it"><span class="when">${fdate(n.f)}<button class="nodel" title="Borrar nota" aria-label="Borrar nota" data-act="delnote" data-id="${c.id}" data-i="${i}">${ico('x','style="width:14px;height:14px"')}</button></span><span style="white-space:pre-wrap">${esc(n.t)}</span></div>`).join('')||'<div class="empty" style="padding:8px">Aún no hay notas.</div>'}</div></div></section>
@@ -373,11 +379,11 @@ V.cliente = (id) => {
       <section class="card"><div class="hd"><h2>Datos para el contrato</h2><span class="sp"></span><a class="link" href="#editar-${c.id}">Editar</a></div><div class="bd" style="display:flex;flex-direction:column;gap:12px">
         <div>${datosPill(c)}${faltan(c).length?`<div style="font-size:12px;color:var(--muted);margin-top:4px">Faltan: ${esc(faltan(c).join(', '))}</div>`:''}</div>
         <dl class="kv" style="margin:0"><dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint)">Empresa</dt>
-        <dt>Razón social</dt><dd>${esc(nombre(c))}</dd><dt>RUT</dt><dd class="mono">${c.rut?esc(c.rut):'—'}</dd><dt>Actividad económica</dt><dd>${c.giro?esc(c.giro):'—'}</dd><dt>Patente</dt><dd>${c.patente==='Sí'?'Tiene patente':c.patente==='No'?'No tiene patente':'Sin indicar'}</dd>
+        <dt>Razón social</dt><dd>${esc(nombre(c))}</dd><dt>RUT</dt><dd class="mono">${c.rut?esc(c.rut):'—'}</dd><dt>Actividad económica</dt><dd>${c.giro?esc(c.giro):'—'}${giroRiesgo(c.giro).length?`<div style="color:var(--warn);font-size:12.5px;margin-top:2px">${ico('alert','style="width:13px;height:13px;vertical-align:-2px"')} Giro a revisar: ${esc(giroRiesgo(c.giro).join(', '))}</div>`:''}</dd><dt>Patente</dt><dd>${c.patente==='Sí'?'Tiene patente':c.patente==='No'?'No tiene patente':'Sin indicar'}</dd>
         <dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding-top:6px">Representante legal</dt>
         <dt>Nombre</dt><dd>${c.rep?esc(c.rep):'—'}</dd><dt>RUT</dt><dd class="mono">${c.repRut?esc(c.repRut):'—'}</dd><dt>Dirección</dt><dd>${c.repDir?esc(c.repDir)+(c.repComuna?', '+esc(c.repComuna):''):'—'}</dd><dt>Estado civil</dt><dd>${c.repEC?esc(c.repEC):'—'}</dd><dt>Oficio u ocupación</dt><dd>${c.repOficio?esc(c.repOficio):'—'}</dd>
         <dt style="grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding-top:6px">Contacto</dt>
-        <dt>Teléfono</dt><dd class="num">${c.tel?`<a class="link" href="tel:${esc(c.tel.replace(/[^\d+]/g,''))}">${esc(c.tel)}</a>`:'—'}</dd><dt>Correo</dt><dd>${c.email?`<a class="link" href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'—'}</dd>${c.contacto?`<dt>Persona de contacto</dt><dd>${esc(c.contacto)}</dd>`:''}${c.dirAnt?`<dt>Dirección anterior</dt><dd>${esc(c.dirAnt)}</dd>`:''}</dl>
+        <dt>Teléfono</dt><dd class="num">${c.tel?`<a class="link" href="tel:${esc(c.tel.replace(/[^\d+]/g,''))}">${esc(c.tel)}</a>`:'—'}</dd><dt>WhatsApp</dt><dd class="num">${waOf(c)?`<a class="link" href="${waLink(waOf(c))}" target="_blank" rel="noopener">${esc(c.wa||c.tel)}</a>${c.wa?'':' <span style="color:var(--faint);font-size:12px">(teléfono)</span>'}`:'—'}</dd><dt>Correo</dt><dd>${c.email?`<a class="link" href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:'—'}</dd>${c.intermediario?`<dt>Contador o intermediario</dt><dd>${esc(c.intermediario)}</dd>`:''}${c.contacto?`<dt>Persona de contacto</dt><dd>${esc(c.contacto)}</dd>`:''}${c.dirAnt?`<dt>Dirección anterior</dt><dd>${esc(c.dirAnt)}</dd>`:''}</dl>
         ${sinContacto(c)?`<div class="lock">${ico('alert')}<span><b>Sin contacto.</b> No hay correo ni teléfono, así que no se le puede avisar del cambio a ${esc(S.set.nuevaDir)}. <a class="link" href="#editar-${c.id}">Agregar</a></span></div>`:''}</div></section>
       <section class="card"><div class="hd"><h2>Contratos</h2><span class="sub">${c.contratos.length||'sin'} ${c.contratos.length===1?'contrato':'contratos'}</span><span class="sp"></span><button class="btn sm" data-act="addk" data-id="${c.id}">${ico('plus','style="width:14px;height:14px"')}Agregar contrato</button></div>
         ${c.contratos.length?c.contratos.map((k,ki)=>({k,ki})).reverse().map(({k,ki})=>{const s=kStat(k);return `<div class="bd" style="border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
@@ -401,7 +407,9 @@ V.cliente = (id) => {
         ${c.transf&&(c.transf.f||c.transf.ref)?`<dt>Transferencia</dt><dd>${fdate(c.transf.f)}${c.transf.ref?' · <span class="mono">'+esc(c.transf.ref)+'</span>':''}</dd>`:''}
         <dt>Factura</dt><dd>${c.factura?'N° '+esc(c.factura.num)+' · '+fdate(c.factura.f):c.tipo==='C'?'Sigue la facturación existente':c.tipo==='D'?'—':(isOld(c)?'Se emite cuando el SII apruebe':'Se emite al firmar y enviar la documentación')}</dd>
         <dt>Contrato firmado</dt><dd>${c.enlace&&!enl?`<span style="overflow-wrap:anywhere">${esc(c.enlace)}</span>`:enl?`<a class="link" href="${esc(enl)}" target="_blank" rel="noopener">${ico('link','style="width:14px;height:14px;vertical-align:-2px"')} Abrir carpeta</a>`:`<a class="link" href="#editar-${c.id}">Agregar enlace a la carpeta</a>`}</dd></dl></div></section>
-      ${c.tipo==='C'||(c.tipo==='D'&&c.origen==='existente')?`<section class="card"><div class="bd"><div class="lock">${ico('lock')}<div><b>Clave del cliente</b><br>${c.hist.some(h=>h.k==='clave')?'Marcada como recibida el '+fdate(c.hist.find(h=>h.k==='clave').f)+'.':'Aún no recibida.'} El sistema no guarda la clave: úsala fuera de la aplicación.</div></div></div></section>`:''}
+      ${peticionesCard(c)}
+      ${correoCard(c)}
+      ${claveCard(c)}
       ${c.origen==='existente'&&c.tipo==='C'&&!isFin(c)?`<section class="card"><div class="bd" style="display:flex;flex-direction:column;gap:8px"><b>¿El cliente no continúa?</b><span style="color:var(--muted);font-size:13px">Registra la baja para pasarlo al caso D.</span><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm danger" data-act="baja" data-id="${c.id}" data-bt="No acepta el cambio">No acepta el cambio</button><button class="btn sm danger" data-act="baja" data-id="${c.id}" data-bt="No renueva">No renueva</button></div></div></section>`:''}
       ${c.updatedAt?`<p style="font-size:12px;color:var(--faint);margin:0">Última modificación: ${new Date(c.updatedAt).toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'short'})}${c.updatedBy?' · '+esc(c.updatedBy):''}</p>`:''}
     </div>
@@ -410,7 +418,7 @@ V.cliente = (id) => {
 
 function clientForm(c){
   const n=!c; const per0='Anual';
-  c=c||{tipo:S.newTipo||'A',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',plan:'',monto:montoDe(per0),periodo:per0,transf:{f:TODAY_ISO,ref:''},enlace:'',obs:''};
+  c=c||Object.assign({tipo:S.newTipo||'A',razon:'',fantasia:'',giro:'',rut:'',rep:'',repRut:'',repDir:'',repComuna:'',repEC:'',repOficio:'',contacto:'',email:'',tel:'',dirAnt:'',plan:'',monto:montoDe(per0),periodo:per0,transf:{f:TODAY_ISO,ref:''},enlace:'',obs:''},S.prefill?S.prefill.data:{});
   const t0=c.tipo; const t=(!n&&S.editTipo&&S.editTipo.id===c.id)?S.editTipo.t:c.tipo; const lockT=!n&&(t0==='D'); const tc=(v)=>`<button type="button" class="card" data-ntipo="${v}" style="text-align:left;padding:12px;display:flex;gap:10px;align-items:flex-start;${t===v?'border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)':''}" aria-pressed="${t===v}" ${lockT||(!n&&v==='D'&&t0!=='D')?'disabled':''}>${tchip(v)}<span><b style="display:block">${TIPO[v]}</b><span style="color:var(--muted);font-size:12.5px">${{A:'Ya tiene empresa y otra dirección; se pasa a OfiAmérica.',B:'Paga para formalizar su empresa con nuestra dirección desde el día 1.',C:'Ya es cliente y acepta la nueva dirección.',D:'No acepta el cambio o no renueva.'}[v]}</span></span></button>`;
   const f=(id,l,val,req,o={})=>`<div class="field ${o.full?'full':''}"><label for="f-${id}">${l}${req?' <span class="req">*</span>':''}</label>${o.sel?`<select class="inp" id="f-${id}">${o.sel.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>`:`<input class="inp ${o.mono?'mono':''}" id="f-${id}" type="${o.type||'text'}" value="${esc(val)}" ${o.ph?`placeholder="${o.ph}"`:''} ${o.im?`inputmode="${o.im}"`:''} ${o.ac?`autocomplete="${o.ac}"`:'autocomplete="off"'} ${o.opt?'data-opt="1"':''}>`}${o.hint||o.opt?`<span class="hint">${o.hint||''}${o.opt?` <button type="button" class="link" data-act="cleardate" data-for="f-${id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">Dejar vacía</button>`:''}</span>`:''}</div>`;
   return top(n?'Nuevo cliente':'Editar datos','',true)+`<div class="content" style="max-width:860px">
@@ -420,15 +428,15 @@ function clientForm(c){
     ${n?'':`<div>${datosPill(c)}</div>`}
     <section class="card"><div class="hd"><h2>Empresa</h2></div><div class="bd fgrid">
       ${f('razon','Razón social',c.razon,true,{ph:t==='B'?'Si aún no existe: "Por constituir · nombre"':''})}${f('rut','RUT de la empresa',c.rut,false,{mono:true,ph:'76.123.456-7',hint:t==='B'?'Queda vacío hasta que la empresa exista.':'Se valida el dígito verificador.'})}
-      ${f('giro','Actividad económica (giro)',c.giro,false)}${f('fantasia','Nombre de fantasía',c.fantasia,false)}${f('patente','¿Tiene patente?',c.patente||'Sin indicar',false,{sel:['Sin indicar','Sí','No']})}
+      ${f('giro','Actividad económica (giro)',c.giro,false,{hint:'<span id="giro-warn">'+giroWarn(c.giro)+'</span>'})}${f('fantasia','Nombre de fantasía',c.fantasia,false)}${f('patente','¿Tiene patente?',c.patente||'Sin indicar',false,{sel:['Sin indicar','Sí','No']})}
       ${t==='A'||t==='C'||c.dirAnt?f('dir','Dirección anterior',c.dirAnt,false,{full:true}):''}</div></section>
     <section class="card"><div class="hd"><h2>Representante legal</h2></div><div class="bd fgrid">
       ${f('rep','Nombre',c.rep,true)}${f('reprut','RUT',c.repRut,true,{mono:true,ph:'12.345.678-9'})}
       ${f('repdir','Dirección',c.repDir,false)}${f('repcom','Comuna',c.repComuna,false)}
       ${f('repec','Estado civil',c.repEC,false,{sel:['','Soltero(a)','Casado(a)','Divorciado(a)','Viudo(a)','Conviviente civil']})}${f('repof','Oficio u ocupación',c.repOficio,false)}</div></section>
     <section class="card"><div class="hd"><h2>Contacto</h2></div><div class="bd fgrid">
-      ${f('tel','Teléfono',c.tel,false,{type:'tel',ph:'+56 9 ...',ac:'off'})}${f('email','Correo',c.email,false,{type:'email',im:'email',hint:'Sin correo ni teléfono, el cliente queda marcado como "sin contacto".'})}
-      ${f('contacto','Persona de contacto (si no es el representante)',c.contacto,false,{full:true})}</div></section>
+      ${f('tel','Teléfono',c.tel,false,{type:'tel',ph:'+56 9 ...',ac:'off'})}${f('wa','WhatsApp',c.wa||'',false,{type:'tel',ph:'+56 9 ... (si es distinto al teléfono)',ac:'off',hint:'Si lo dejas vacío, se usa el teléfono para abrir el chat.'})}${f('email','Correo',c.email,false,{type:'email',im:'email',hint:'Sin correo ni teléfono, el cliente queda marcado como "sin contacto".'})}
+      ${f('contacto','Persona de contacto (si no es el representante)',c.contacto,false)}<div class="field"><label for="f-interm">Contador o intermediario</label><input class="inp" id="f-interm" list="interm-list" value="${esc(c.intermediario||'')}" autocomplete="off" placeholder="Ej.: Pamela Soto, LESMAR"><datalist id="interm-list">${intermediarios().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><span class="hint">Quien gestiona este cliente, si maneja varios.</span></div></div></section>
     <section class="card"><div class="hd"><h2>Contrato y pago</h2></div><div class="bd fgrid">
       ${f('periodo','Duración del plan',c.periodo,false,{sel:['Anual','Semestral','Trimestral'],hint:'El vencimiento se calcula solo.'})}${f('monto','Monto (CLP)',c.monto||'',false,{type:'number',im:'numeric',hint:'Se completa con el valor del plan en Ajustes.'})}
     </div></section>
@@ -456,6 +464,7 @@ V.facturacion = () => {
   return top('Facturación') + `<div class="content">
   <section class="card"><div class="hd">${ico('alert','style="color:var(--warn)"')}<h2>Pendientes de facturar</h2><span class="sub">casos A y B con la documentación enviada</span></div>
     <div class="list">${sf.map(c=>`<div class="row">${tchip(c.tipo)}<a class="main-t" href="#cliente-${c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(c))}</div><div class="s">${listoDesde(c)} · hace ${daysIn(c)} d · ${esc(c.plan||c.periodo)}</div></a><div class="r"><span class="num hide-sm">${clp(c.monto)}</span><button class="btn sm pri" data-act="factura" data-id="${c.id}">Registrar factura</button></div></div>`).join('')||'<div class="empty">No hay casos pendientes de facturar.</div>'}</div></section>
+  ${pagosSFCard()}
   <section class="card"><div class="hd"><h2>Facturas registradas</h2><span class="sp"></span><button class="btn sm" data-act="export" data-what="facturas">${ico('dl')}Exportar</button></div>
     <div class="tblwrap"><table class="tbl cards"><thead><tr><th>Cliente</th><th>N°</th><th>Fecha</th><th style="text-align:right">Monto</th></tr></thead><tbody>
     ${fs.map(c=>`<tr class="click" data-go="cliente-${c.id}"><td><div class="t">${esc(nombre(c))}</div><div class="s">Caso ${c.tipo}</div></td><td class="mono">${esc(c.factura.num)}</td><td class="hide-sm">${fdate(c.factura.f)}</td><td class="num" style="text-align:right">${clp(c.factura.monto)}</td></tr>`).join('')||'<tr><td colspan="4"><div class="empty">Aún no hay facturas registradas.</div></td></tr>'}</tbody></table></div></section>
@@ -557,6 +566,7 @@ V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px"
   <section class="card"><div class="hd"><h2>Planes y dirección</h2></div><div class="bd fgrid">
     ${['Anual','Semestral','Trimestral'].map(p=>`<div class="field"><label for="set-m-${p}">Valor plan ${p.toLowerCase()} (CLP, IVA incluido)</label><input type="number" inputmode="numeric" class="inp" id="set-m-${p}" data-monto="${p}" value="${montoDe(p)||''}"></div>`).join('')}
     <div class="field"><label for="set-dir">Nueva dirección de OfiAmérica</label><input class="inp" id="set-dir" value="${esc(S.set.nuevaDir)}"></div></div></section>
+  ${ajustesExtra()}
   <section class="card"><div class="hd"><h2>Tu cuenta</h2></div><div class="bd fgrid">
     <div class="field"><label for="set-name">Tu nombre</label><div style="display:flex;gap:8px"><input class="inp" id="set-name" value="${esc(S.user&&S.user.name||'')}" placeholder="Cómo te saluda la app"><button class="btn" data-act="savename">Guardar</button></div></div>
     <div class="field"><label>Correo de acceso</label><div class="inp" style="display:flex;align-items:center;color:var(--muted)">${esc(S.user?S.user.email:'')}</div></div>
@@ -572,7 +582,7 @@ V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px"
     <div class="row"><div class="main-t"><div class="t">Cerrar sesión</div><div class="s">${MODE==='local'?'Modo local de prueba: los datos quedan solo en este equipo':'Los datos quedan guardados en la nube'}</div></div><div class="r"><button class="btn sm" data-act="logout">${ico('out')}Salir</button></div></div></div></section></div>`;
 
 V.mas = () => top('Más') + `<div class="content"><section class="card"><div class="list">
-  ${[['facturacion','invoice','Facturación','Pendientes de facturar y facturas'],['contratos','cal','Contratos','Vencimientos, renovaciones y Petición Administrativa'],['reporte','report','Reporte mensual','Cerrados, por firmar, ingreso del mes'],['tablero','board','Tablero de seguimiento','Clientes por etapa'],['ajustes','gear','Ajustes','Apariencia, alertas, cuenta, respaldo']].map(([h,i,t,s])=>`<a class="row" href="#${h}">${ico(i,'style="color:var(--accent)"')}<div class="main-t"><div class="t">${t}</div>${s?`<div class="s">${s}</div>`:''}</div></a>`).join('')}
+  ${[['facturacion','invoice','Facturación','Pendientes de facturar y facturas'],['contratos','cal','Contratos','Vencimientos, renovaciones y Petición Administrativa'],['reporte','report','Reporte mensual','Cerrados, por firmar, ingreso del mes'],['interesados','person_search','Interesados','Consultas y cotizaciones enviadas'+(prospAtras().length?' · '+prospAtras().length+' sin seguimiento':'')],['peticiones','gavel','Peticiones al SII','Folio y estado de cada petición'+(petAbiertas().length?' · '+petAbiertas().length+' abiertas':'')],['correspondencia','mail','Correspondencia y encomiendas','Lo que llega a la dirección'+(correoPend().length?' · '+correoPend().length+' por entregar':'')],['tablero','board','Tablero de seguimiento','Clientes por etapa'],['ajustes','gear','Ajustes','Apariencia, alertas, cuenta, respaldo']].map(([h,i,t,s])=>`<a class="row" href="#${h}">${ico(i,'style="color:var(--accent)"')}<div class="main-t"><div class="t">${t}</div>${s?`<div class="s">${s}</div>`:''}</div></a>`).join('')}
   <button class="row" data-act="logout" style="width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left">${ico('out','style="color:var(--accent)"')}<div class="main-t"><div class="t">Cerrar sesión</div></div></button>
   </div></section></div>`;
 
@@ -591,6 +601,357 @@ function loginView(mode){
   <p style="text-align:center;color:var(--faint);font-size:12px;margin:0">Los datos fiscales de los clientes son confidenciales.<br>Acceso solo con usuario y contraseña.${MODE==='local'?'<br><b>Modo local de prueba</b>: cualquier correo y contraseña sirven.':''}</p></form></div>`;
 }
 
+/* ---------- Seguimiento: WhatsApp, giro, intermediario, peticiones SII, correspondencia, rechazos, clave, interesados, mensajes ---------- */
+const RECH_CAUSAS = ['Firma electrónica no validada','Falta documento o dato','Error en el contrato','Otro motivo'];
+const PET_MAT = ['Cese de arriendo (anular domicilio)','Cambio de domicilio','Acreditación de domicilio','Otra'];
+const PET_EST = {recibida:['Recibida',''],admitida:['Admitida','warn'],cerrada:['Cerrada','ok']};
+const PET_NEXT = {recibida:'admitida',admitida:'cerrada'};
+const COR_TIPOS = ['Carta','Encomienda','Documento del SII','Documento de otra institución','Otro'];
+const COR_EST = {recibida:['Por avisar','warn'],avisada:['Avisado · por retirar','acc'],entregada:['Entregada','ok']};
+const sinTilde = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+// Giros a revisar: palabras de Ajustes que aparecen al inicio de una palabra del giro.
+function giroRiesgo(g){
+  const t=sinTilde(g); if(!t) return [];
+  const kws=String(S.set.giros||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const hit=kws.filter(k=>{ const kk=sinTilde(k).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); return new RegExp('(^|[^a-z0-9])'+kk).test(t); });
+  return hit.filter((k,i)=>!hit.some((o,j)=>j!==i && sinTilde(o)!==sinTilde(k) && sinTilde(k).startsWith(sinTilde(o))));
+}
+const giroWarn = g => { const r=giroRiesgo(g); return r.length?`<span style="color:var(--warn);font-weight:600">${ico('alert','style="width:13px;height:13px;vertical-align:-2px"')} Giro a revisar (${esc(r.join(', '))}): confirma que la actividad se puede tener en una oficina virtual antes de cobrar.</span>`:''; };
+const giroPill = c => giroRiesgo(c.giro).length?`<span class="pill warn" title="${esc(giroRiesgo(c.giro).join(', '))}">${ico('alert','style="width:12px;height:12px"')}Giro a revisar</span>`:'';
+// WhatsApp: número en formato internacional para wa.me (Chile por defecto).
+function waNum(v){ let d=String(v||'').replace(/\D/g,''); if(!d) return ''; if(d.startsWith('00')) d=d.slice(2); if(d.length===9&&d[0]==='9') d='56'+d; else if(d.length===8) d='569'+d; return d.length>=10?d:''; }
+const waOf = x => waNum(x&&x.wa) || waNum(x&&x.tel);
+const waLink = (n,text) => 'https://wa.me/'+n+(text?'?text='+encodeURIComponent(text):'');
+const waBtn = (n,text,topbar) => n?`<a class="btn ${topbar?'':'sm'}" href="${waLink(n,text)}" target="_blank" rel="noopener" style="color:#1f9d55">${ico('chat')}<span class="${topbar?'hide-sm':''}">WhatsApp</span></a>`:'';
+const intermediarios = () => [...new Set(S.clients.map(c=>(c.intermediario||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const cliLabel = c => nombre(c)+(c.rut?' · '+c.rut:'');
+const cliPicker = (id,c) => `<div class="field full"><label for="${id}">Cliente</label><input class="inp" id="${id}" list="${id}-l" value="${c?esc(cliLabel(c)):''}" placeholder="Escribe el nombre o RUT" autocomplete="off"><datalist id="${id}-l">${S.clients.slice().sort((a,b)=>nombre(a).localeCompare(nombre(b))).map(x=>`<option value="${esc(cliLabel(x))}">`).join('')}</datalist></div>`;
+const cliFromPicker = v => { v=String(v||'').trim(); if(!v) return null; return S.clients.find(c=>cliLabel(c)===v) || S.clients.find(c=>nombre(c)===v) || null; };
+
+/* Pagos sin factura (renovaciones y otros pagos con monto y sin N° de factura) */
+function pagosSinFactura(c){
+  const out=[];
+  (c.contratos||[]).forEach((k,ki)=>(k.renov||[]).forEach((rv,ri)=>{ if(Number(rv.monto)>0 && !rv.folio) out.push({kind:'renov',ki,ri,f:rv.f,monto:Number(rv.monto),concepto:'Renovación hasta el '+fdate(rv.venc)}); }));
+  (c.pagos||[]).forEach((pg,i)=>{ if(Number(pg.monto)>0 && !pg.folio) out.push({kind:'pago',i,f:pg.f,monto:Number(pg.monto),concepto:pg.concepto||'Otro pago'}); });
+  return out;
+}
+const allPagosSF = () => { const o=[]; S.clients.forEach(c=>pagosSinFactura(c).forEach(x=>o.push(Object.assign({c},x)))); return o.sort((a,b)=>(a.f||'').localeCompare(b.f||'')); };
+function folioModal(c,x){
+  modal({title:'Registrar factura del pago',desc:esc(nombre(c))+' · '+esc(x.concepto)+' · '+clp(x.monto)+' pagado el '+fdate(x.f),ok:'Guardar factura',
+    body:`<div class="fgrid"><div class="field"><label for="m-fo">N° de factura</label><input class="inp mono" id="m-fo" inputmode="numeric"></div>${dateField('m-fof','Fecha de la factura')}</div>`,
+    onOk:l=>{ const fo=l.querySelector('#m-fo').value.trim(), ff=l.querySelector('#m-fof').value; if(!fo) return 'Falta el número de factura.';
+      const o = x.kind==='renov' ? c.contratos[x.ki].renov[x.ri] : c.pagos[x.i]; if(!o) return 'No se encontró el pago.';
+      o.folio=fo; o.fFact=ff; note(c,ff||TODAY_ISO,'Factura N° '+fo+' emitida por '+x.concepto.toLowerCase()+' ('+clp(x.monto)+').'); save(c); render(true); toast('Factura registrada'); }});
+}
+
+/* Clave SII: no se guarda; solo se marca recibida y el recordatorio de cambio */
+const claveRecF = c => { const h=(c.hist||[]).find(x=>x.k==='clave'); return h?h.f:(c.claveF||''); };
+const tramiteHecho = c => c.tipo!=='C' || ['cambiado','notificado'].includes(c.stage) || (c.tipo==='D');
+const clavePend = c => !!claveRecF(c) && (!c.claveBorrada || (tramiteHecho(c) && !c.claveAviso));
+function claveCard(c){
+  const rf=claveRecF(c); if(c.tipo==='D' && !rf) return '';
+  const chk=(on,act,l,sub)=>`<button class="row" data-x="${act}" data-id="${c.id}" style="width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer"><span class="ico" style="color:${on?'var(--ok)':'var(--faint)'}">${on?'check_box':'check_box_outline_blank'}</span><div class="main-t"><div class="t" style="white-space:normal">${l}</div><div class="s" style="white-space:normal">${on?'Hecho el '+fdate(on):sub}</div></div></button>`;
+  return `<section class="card"><div class="hd">${ico('lock','style="color:var(--accent)"')}<h2>Clave SII del cliente</h2><span class="sp"></span>${rf&&!c.claveAviso?`<button class="btn sm" data-x="msg" data-id="${c.id}" data-tpl="clave">Mensaje</button>`:''}</div>
+    <div class="bd" style="padding-bottom:8px;color:var(--muted);font-size:13px">${rf?'<b style="color:var(--fg)">Recibida el '+fdate(rf)+'.</b> ':'Aún no recibida. '}El sistema nunca guarda la clave: úsala fuera de la aplicación.${!rf&&c.tipo!=='C'?` <button class="link" data-x="claveRec" data-id="${c.id}" style="background:none;border:0;padding:0;font:inherit;cursor:pointer">Marcar clave recibida</button>`:''}${!rf&&c.tipo==='C'?' En el caso C se marca con el paso "Recibí la clave del cliente".':''}</div>
+    ${rf?`<div class="list">${chk(c.claveBorrada,'claveBorr','Borré los mensajes con la clave','En el correo y en WhatsApp, una vez usada.')}${chk(c.claveAviso,'claveAv','Le pedí al cliente que cambie su clave',tramiteHecho(c)?'El trámite ya terminó: conviene avisarle hoy.':'Cuando el SII apruebe el cambio.')}</div>`:''}</section>`;
+}
+
+/* Rechazos del SII (todos los casos) */
+function rechazosCard(c){
+  if(c.tipo==='D' && !c.rechazos.length) return '';
+  const viaStage = c.stage==='firma_doc'||c.stage==='sii_c';
+  return `<section class="card"><div class="hd">${ico('alert','style="color:var(--bad)"')}<h2>Rechazos del SII</h2><span class="sub">${c.rechazos.length||'ninguno'}</span><span class="sp"></span><button class="btn sm" data-x="rech" data-id="${c.id}">${ico('plus','style="width:14px;height:14px"')}Registrar rechazo</button></div>
+    ${c.rechazos.length?`<div class="list">${c.rechazos.map((r,i)=>({r,i})).reverse().map(({r,i})=>`<div class="row wrap"><div class="main-t"><div class="t" style="white-space:normal">${esc(r.causa||'Rechazo')} · ${fdate(r.f)}</div><div class="s" style="white-space:normal">${esc(r.motivo||'')}</div></div><div class="r">${r.fReint?`<span class="pill ok">Reintento ${fshort(r.fReint)}</span>`:`<button class="btn sm" data-x="rechReint" data-id="${c.id}" data-i="${i}">Reintenté</button>`}<button class="btn sm ghost" data-x="rechDel" data-id="${c.id}" data-i="${i}" aria-label="Borrar rechazo">${ico('trash','style="width:14px;height:14px"')}</button></div></div>`).join('')}</div>`:`<div class="bd" style="color:var(--muted);font-size:13px">${viaStage?'Si el SII rechaza, el caso vuelve a quedar en tus manos hasta reenviar.':'Registra aquí si el SII rechaza la acreditación o el cambio (por ejemplo, porque no validó la firma electrónica).'}</div>`}</section>`;
+}
+function rechazoModal(c){
+  if(c.stage==='firma_doc'||c.stage==='sii_c'){ const a=ACTIONS[c.stage](c).find(x=>x.modal==='rech'); if(a){ doAction(c,a,TODAY_ISO); return; } }
+  modal({title:'Registrar rechazo del SII',desc:esc(nombre(c))+'. Queda en la ficha y en la bitácora; la etapa no cambia.',ok:'Registrar rechazo',danger:true,
+    body:`<div class="fgrid">${dateField('m-rf','Fecha del rechazo')}<div class="field"><label for="m-rc">Causa</label><select class="inp" id="m-rc">${RECH_CAUSAS.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="field full"><label for="m-rm">Motivo</label><textarea class="inp" id="m-rm" placeholder="Ej.: no pudo validar la firma electrónica; pide firma avanzada o ante notario"></textarea></div></div>`,
+    onOk:l=>{ const f=l.querySelector('#m-rf').value, causa=l.querySelector('#m-rc').value, m=l.querySelector('#m-rm').value.trim(); if(!m) return 'Escribe el motivo del rechazo.';
+      c.rechazos.push({id:uid(),f,causa,motivo:m,fReint:''}); note(c,f,'El SII rechazó ('+causa.toLowerCase()+'): '+m); save(c); render(true); toast('Rechazo registrado'); }});
+}
+
+/* Peticiones administrativas al SII */
+const petList = () => { const o=[]; S.clients.forEach(c=>(c.peticiones||[]).forEach((p,i)=>o.push({c,p,i}))); return o; };
+const petAbiertas = () => petList().filter(x=>x.p.estado!=='cerrada');
+const petDesde = p => { const h=(p.hist||[]); return h.length?h[h.length-1].f:p.f; };
+const petPill = p => `<span class="pill ${PET_EST[p.estado]?PET_EST[p.estado][1]:''}">${PET_EST[p.estado]?PET_EST[p.estado][0]:esc(p.estado)}</span>`;
+function petRow(c,p,i,showCli){
+  const nx=PET_NEXT[p.estado]; const d=diffDays(petDesde(p),TODAY_ISO);
+  return `<div class="row wrap">${showCli?tchip(c.tipo):ico('gavel','style="color:var(--accent)"')}<a class="main-t" ${showCli?`href="#cliente-${c.id}"`:''} style="text-decoration:none;color:inherit"><div class="t" style="white-space:normal">${showCli?esc(nombre(c))+' · ':''}${esc(p.materia||'Petición')}</div><div class="s" style="white-space:normal">${p.folio?'Folio <span class="mono">'+esc(p.folio)+'</span> · ':'Sin folio · '}ingresada el ${fdate(p.f)}${p.estado!=='cerrada'?' · '+d+' d en este estado':' · cerrada el '+fdate(petDesde(p))}${p.nota?' · '+esc(p.nota):''}</div></a>
+    <div class="r">${petPill(p)}${nx?`<button class="btn sm" data-x="petNext" data-id="${c.id}" data-i="${i}">${PET_EST[nx][0]}</button>`:''}<button class="btn sm ghost" data-x="petEdit" data-id="${c.id}" data-i="${i}" aria-label="Editar petición">${ico('edit','style="width:14px;height:14px"')}</button></div></div>`;
+}
+function peticionesCard(c){
+  return `<section class="card"><div class="hd">${ico('gavel','style="color:var(--accent)"')}<h2>Peticiones al SII</h2><span class="sub">${c.peticiones.length?c.peticiones.filter(p=>p.estado!=='cerrada').length+' abiertas':'ninguna'}</span><span class="sp"></span><button class="btn sm" data-x="petAdd" data-id="${c.id}">${ico('plus','style="width:14px;height:14px"')}Registrar</button></div>
+    ${c.peticiones.length?`<div class="list">${c.peticiones.map((p,i)=>({p,i})).reverse().map(({p,i})=>petRow(c,p,i,false)).join('')}</div>`:'<div class="bd" style="color:var(--muted);font-size:13px">Peticiones administrativas con su folio y estado (recibida, admitida o cerrada). Ej.: cese de arriendo para anular el domicilio.</div>'}</section>`;
+}
+function petModal(c,i){
+  const p = i!=null ? c&&c.peticiones[i] : null; const nuevo=!p;
+  modal({title:nuevo?'Registrar petición al SII':'Editar petición al SII',desc:c?esc(nombre(c)):'Petición administrativa con su folio y estado.',ok:nuevo?'Registrar':'Guardar',
+    body:`<div class="fgrid">${c?'':cliPicker('m-pc',null)}${dateField('m-pf','Fecha de ingreso',p?p.f:'')}<div class="field"><label for="m-pfo">Folio</label><input class="inp mono" id="m-pfo" value="${esc(p?p.folio:'')}" placeholder="opcional"></div>
+      <div class="field"><label for="m-pm">Materia</label><select class="inp" id="m-pm">${PET_MAT.map(x=>`<option ${p&&p.materia===x?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label for="m-pe">Estado</label><select class="inp" id="m-pe">${Object.keys(PET_EST).map(k=>`<option value="${k}" ${(p?p.estado:'recibida')===k?'selected':''}>${PET_EST[k][0]}</option>`).join('')}</select></div>
+      <div class="field full"><label for="m-pn">Nota o resultado</label><input class="inp" id="m-pn" value="${esc(p?p.nota||'':'')}" placeholder="Ej.: SII anotó el término de domicilio"></div></div>
+      ${nuevo?'':`<button type="button" class="btn sm danger" data-x="petDel" data-id="${c.id}" data-i="${i}" style="align-self:flex-start">${ico('trash','style="width:14px;height:14px"')}Borrar petición</button>`}`,
+    onOk:l=>{ const cc=c||cliFromPicker(l.querySelector('#m-pc').value); if(!cc) return 'Elige un cliente de la lista.';
+      const f=l.querySelector('#m-pf').value||TODAY_ISO, folio=l.querySelector('#m-pfo').value.trim(), materia=l.querySelector('#m-pm').value, estado=l.querySelector('#m-pe').value, nota=l.querySelector('#m-pn').value.trim();
+      if(nuevo){ cc.peticiones.push({id:uid(),f,folio,materia,estado,hist:[{e:estado,f}],nota}); note(cc,f,'Petición al SII ingresada: '+materia+(folio?' (folio '+folio+')':'')+'.'); }
+      else { const prev=p.estado; Object.assign(p,{f,folio,materia,estado,nota}); p.hist=p.hist||[]; if(prev!==estado){ p.hist.push({e:estado,f:TODAY_ISO}); note(cc,TODAY_ISO,'Petición al SII '+(folio?folio+' ':'')+'quedó '+PET_EST[estado][0].toLowerCase()+'.'); } }
+      save(cc); render(true); toast(nuevo?'Petición registrada':'Petición guardada'); }});
+}
+V.peticiones = () => {
+  const all=petList(); const f=S.pfilter==null?'abiertas':S.pfilter;
+  const cnt={recibida:0,admitida:0,cerrada:0}; all.forEach(x=>{ if(cnt[x.p.estado]!=null) cnt[x.p.estado]++; });
+  const ym=TODAY_ISO.slice(0,7); const mes=all.filter(x=>(x.p.f||'').slice(0,7)===ym).length;
+  let ls=all.filter(x=>f==='todas'||(f==='abiertas'?x.p.estado!=='cerrada':x.p.estado===f));
+  const q=sinTilde(S.pq||''); if(q) ls=ls.filter(x=>sinTilde([nombre(x.c),x.c.rut,x.p.folio,x.p.materia].join(' ')).includes(q));
+  ls.sort((a,b)=>(a.p.estado==='cerrada')-(b.p.estado==='cerrada')||petDesde(a.p).localeCompare(petDesde(b.p)));
+  const ch=(v,l,n)=>`<button class="chip" aria-pressed="${f===v}" data-x="pfilter" data-v="${v}">${l}${n!=null?' · '+n:''}</button>`;
+  return top('Peticiones al SII',`<button class="btn" data-act="export" data-what="peticiones">${ico('dl')}<span class="hide-sm">Exportar</span></button><button class="btn pri" data-x="petAdd">${ico('plus')}<span class="hide-sm">Registrar petición</span></button>`) + `<div class="content">
+    <div class="kpis"><div class="kpi"><span class="l">Recibidas</span><span class="v">${cnt.recibida}</span><span class="n">esperando que el SII las admita</span></div><div class="kpi warn"><span class="l">Admitidas</span><span class="v">${cnt.admitida}</span><span class="n">en revisión</span></div><div class="kpi ok"><span class="l">Cerradas</span><span class="v">${cnt.cerrada}</span><span class="n">terminadas</span></div><div class="kpi"><span class="l">Ingresadas este mes</span><span class="v">${mes}</span><span class="n">${MESL[parse(TODAY_ISO).getMonth()].toLowerCase()}</span></div></div>
+    <div class="toolbar"><div class="search" style="width:100%;max-width:360px">${ico('search')}<input id="q-pet" type="search" placeholder="Buscar por cliente, RUT o folio" value="${esc(S.pq||'')}" aria-label="Buscar peticiones"></div><span class="sp"></span><div class="chips">${ch('abiertas','Abiertas',cnt.recibida+cnt.admitida)}${ch('recibida','Recibidas',cnt.recibida)}${ch('admitida','Admitidas',cnt.admitida)}${ch('cerrada','Cerradas',cnt.cerrada)}${ch('todas','Todas',all.length)}</div></div>
+    <section class="card"><div class="list">${ls.map(x=>petRow(x.c,x.p,x.i,true)).join('')||`<div class="empty">${all.length?'No hay peticiones en este filtro.':'Aún no hay peticiones registradas. Usa "Registrar petición", o se crean solas al marcar "PA enviada" en un contrato vencido.'}</div>`}</div></section>
+    <p class="note">Las más antiguas sin cerrar aparecen primero. Cuando envías la Petición Administrativa de un contrato vencido ("Envié la PA al SII"), se registra aquí como recibida.</p></div>`;
+};
+
+/* Correspondencia y encomiendas */
+const corList = () => { const o=[]; S.clients.forEach(c=>(c.correo||[]).forEach((x,i)=>o.push({c,x,i}))); (S.set.correoSueltos||[]).forEach((x,i)=>o.push({c:null,x,i})); return o; };
+const correoPend = () => corList().filter(o=>o.x.estado!=='entregada');
+function corRow(c,x,i,showCli){
+  const who = c ? esc(nombre(c)) : esc(x.dest||'Sin cliente identificado');
+  const d=diffDays(x.f,TODAY_ISO);
+  const ref=c?c.id:'';
+  return `<div class="row wrap">${ico(x.tipo==='Encomienda'?'inventory_2':'mail','style="color:var(--accent)"')}<a class="main-t" ${showCli&&c?`href="#cliente-${c.id}"`:''} style="text-decoration:none;color:inherit"><div class="t" style="white-space:normal">${showCli?who+' · ':''}${esc(x.tipo||'Correspondencia')}${x.remitente?' de '+esc(x.remitente):''}</div><div class="s" style="white-space:normal">Llegó el ${fdate(x.f)}${x.estado!=='entregada'?' · hace '+d+' d':''}${x.fAviso?' · avisado el '+fdate(x.fAviso):''}${x.fEntrega?' · entregada el '+fdate(x.fEntrega):''}${x.desc?' · '+esc(x.desc):''}${!c?' · <i>no corresponde a un cliente registrado</i>':''}</div></a>
+    <div class="r"><span class="pill ${COR_EST[x.estado][1]}">${COR_EST[x.estado][0]}</span>${x.estado==='recibida'&&c?`<button class="btn sm" data-x="corAviso" data-id="${ref}" data-i="${i}">Avisar</button>`:''}${x.estado!=='entregada'?`<button class="btn sm" data-x="corEntr" data-id="${ref}" data-i="${i}">Entregada</button>`:''}<button class="btn sm ghost" data-x="corDel" data-id="${ref}" data-i="${i}" aria-label="Borrar registro">${ico('trash','style="width:14px;height:14px"')}</button></div></div>`;
+}
+function correoCard(c){
+  const pend=c.correo.filter(x=>x.estado!=='entregada').length;
+  if(c.tipo==='D' && !c.correo.length) return '';
+  return `<section class="card"><div class="hd">${ico('mail','style="color:var(--accent)"')}<h2>Correspondencia y encomiendas</h2><span class="sub">${c.correo.length?(pend?pend+' por entregar':'todo entregado'):'nada registrado'}</span><span class="sp"></span><button class="btn sm" data-x="corAdd" data-id="${c.id}">${ico('plus','style="width:14px;height:14px"')}Registrar</button></div>
+    ${c.correo.length?`<div class="list">${c.correo.map((x,i)=>({x,i})).reverse().slice(0,S.corMore===c.id?999:6).map(({x,i})=>corRow(c,x,i,false)).join('')}</div>${c.correo.length>6&&S.corMore!==c.id?`<div class="bd"><button class="btn sm" data-x="corMore" data-id="${c.id}">Ver los ${c.correo.length}</button></div>`:''}`:''}</section>`;
+}
+function correoModal(c){
+  modal({title:'Registrar correspondencia o encomienda',desc:c?esc(nombre(c)):'Lo que llegó a '+esc(S.set.nuevaDir)+'. Si no es de un cliente registrado, escribe el destinatario.',ok:'Registrar',
+    body:`<div class="fgrid">${c?'':cliPicker('m-cc',null)+`<div class="field full"><label for="m-cd">Destinatario, si no es un cliente registrado</label><input class="inp" id="m-cd" placeholder="Ej.: llegó por error a nombre de otra empresa"></div>`}
+      ${dateField('m-cf','Fecha en que llegó')}<div class="field"><label for="m-ct">Tipo</label><select class="inp" id="m-ct">${COR_TIPOS.map(x=>`<option>${x}</option>`).join('')}</select></div>
+      <div class="field"><label for="m-cr">Remitente</label><input class="inp" id="m-cr" placeholder="Ej.: SII, Tesorería, Correos de Chile"></div><div class="field"><label for="m-cx">Descripción</label><input class="inp" id="m-cx" placeholder="Ej.: sobre certificado, caja pequeña"></div></div>`,
+    onOk:l=>{ const f=l.querySelector('#m-cf').value||TODAY_ISO; const it={id:uid(),f,tipo:l.querySelector('#m-ct').value,remitente:l.querySelector('#m-cr').value.trim(),desc:l.querySelector('#m-cx').value.trim(),estado:'recibida',fAviso:'',fEntrega:''};
+      let cc=c; if(!cc){ const v=l.querySelector('#m-cc').value.trim(); cc=cliFromPicker(v); if(!cc){ const dest=l.querySelector('#m-cd').value.trim()||v; if(!dest) return 'Elige un cliente de la lista o escribe el destinatario.'; it.dest=dest; S.set.correoSueltos=(S.set.correoSueltos||[]).concat([it]); saveSettings(); render(true); toast('Registrado sin cliente'); return; } }
+      cc.correo.push(it); note(cc,f,'Llegó '+it.tipo.toLowerCase()+(it.remitente?' de '+it.remitente:'')+' a la dirección.'); save(cc); render(true); toast('Correspondencia registrada'); }});
+}
+V.correspondencia = () => {
+  const all=corList(); const f=S.cofilter||'pend';
+  const cnt={recibida:0,avisada:0,entregada:0}; all.forEach(o=>cnt[o.x.estado]++);
+  let ls=all.filter(o=>f==='todas'||(f==='pend'?o.x.estado!=='entregada':o.x.estado===f));
+  ls.sort((a,b)=>(a.x.estado==='entregada')-(b.x.estado==='entregada')||(f==='entregada'||f==='todas'?b.x.f.localeCompare(a.x.f):a.x.f.localeCompare(b.x.f)));
+  const ch=(v,l,n)=>`<button class="chip" aria-pressed="${f===v}" data-x="cofilter" data-v="${v}">${l}${n!=null?' · '+n:''}</button>`;
+  return top('Correspondencia',`<button class="btn" data-act="export" data-what="correspondencia">${ico('dl')}<span class="hide-sm">Exportar</span></button><button class="btn pri" data-x="corAdd">${ico('plus')}<span class="hide-sm">Registrar</span></button>`) + `<div class="content">
+    <div class="kpis"><div class="kpi ${cnt.recibida?'warn':''}"><span class="l">Por avisar</span><span class="v">${cnt.recibida}</span><span class="n">el cliente aún no sabe</span></div><div class="kpi"><span class="l">Por retirar</span><span class="v">${cnt.avisada}</span><span class="n">ya avisado</span></div><div class="kpi ok"><span class="l">Entregadas</span><span class="v">${cnt.entregada}</span><span class="n">en total</span></div></div>
+    <div class="toolbar"><div class="chips">${ch('pend','Pendientes',cnt.recibida+cnt.avisada)}${ch('recibida','Por avisar',cnt.recibida)}${ch('avisada','Por retirar',cnt.avisada)}${ch('entregada','Entregadas',cnt.entregada)}${ch('todas','Todas',all.length)}</div></div>
+    <section class="card"><div class="list">${ls.map(o=>corRow(o.c,o.x,o.i,true)).join('')||`<div class="empty">${all.length?'Nada en este filtro.':'Aún no hay correspondencia registrada.'}</div>`}</div></section>
+    <p class="note">"Avisar" abre un mensaje listo con el nombre del cliente para enviarlo por WhatsApp o correo. Lo que llega a nombre de alguien que no es cliente se registra igual, con su destinatario.</p></div>`;
+};
+
+/* Interesados (prospectos): consulta, cotización enviada, cliente o no continuó */
+const PST = {consulta:['Pidió información','acc'],cotizacion:['Cotización enviada','warn'],convertido:['Se hizo cliente','ok'],descartado:['No continuó','']};
+const CANALES = ['WhatsApp','Correo','Teléfono','Referido','Otro'];
+function normProsp(p){ return Object.assign({kind:'prospecto',nombre:'',empresa:'',canal:'WhatsApp',tel:'',email:'',interes:'',planes:1,stage:'consulta',motivo:'',clientId:'',cotiz:null},p,{hist:Array.isArray(p.hist)&&p.hist.length?p.hist:[{k:p.stage||'consulta',f:TODAY_ISO}],notas:Array.isArray(p.notas)?p.notas:[]}); }
+function splitRows(rows){ S.clients=rows.filter(r=>r.kind!=='prospecto').map(normClient); S.prospects=rows.filter(r=>r.kind==='prospecto').map(normProsp); }
+const prospById = id => S.prospects.find(p=>p.id===id);
+const pNombre = p => p.empresa||p.nombre||'(sin nombre)';
+const prospLast = p => { let f=p.hist[p.hist.length-1].f; p.notas.forEach(n=>{ if(n.f>f) f=n.f; }); return f; };
+const prospAbierto = p => p.stage==='consulta'||p.stage==='cotizacion';
+const prospDias = p => Math.max(0,diffDays(prospLast(p),TODAY_ISO));
+const prospAtras = () => S.prospects.filter(p=>prospAbierto(p) && prospDias(p)>S.set.plazo);
+const pPill = p => `<span class="pill ${PST[p.stage][1]}">${PST[p.stage][0]}</span>`;
+const pDaysPill = p => prospAbierto(p)?`<span class="pill ${prospDias(p)>S.set.plazo?'bad':''}" title="Días desde el último contacto">${ico('clock','style="width:12px;height:12px"')}${prospDias(p)?prospDias(p)+' d':'hoy'}</span>`:'';
+V.interesados = () => {
+  const f=S.ifilter||'abiertos'; const q=sinTilde(S.iq||'');
+  const cnt={consulta:0,cotizacion:0,convertido:0,descartado:0}; S.prospects.forEach(p=>cnt[p.stage]++);
+  let ls=S.prospects.filter(p=>f==='todos'||(f==='abiertos'?prospAbierto(p):f==='atras'?prospAbierto(p)&&prospDias(p)>S.set.plazo:p.stage===f));
+  if(q) ls=ls.filter(p=>sinTilde([p.nombre,p.empresa,p.tel,p.email,p.interes].join(' ')).includes(q));
+  ls.sort((a,b)=>prospAbierto(b)-prospAbierto(a)||(prospAbierto(a)?prospDias(b)-prospDias(a):prospLast(b).localeCompare(prospLast(a))));
+  const ym=TODAY_ISO.slice(0,7); const conv=S.prospects.filter(p=>p.stage==='convertido'&&last(p).f.slice(0,7)===ym).length;
+  const at=prospAtras().length;
+  const ch=(v,l,n)=>`<button class="chip" aria-pressed="${f===v}" data-x="ifilter" data-v="${v}">${l}${n!=null?' · '+n:''}</button>`;
+  return top('Interesados',`<button class="btn" data-act="export" data-what="interesados">${ico('dl')}<span class="hide-sm">Exportar</span></button><button class="btn pri" data-x="pAdd">${ico('plus')}<span class="hide-sm">Nuevo interesado</span></button>`) + `<div class="content">
+    <div class="kpis"><div class="kpi"><span class="l">Pidieron información</span><span class="v">${cnt.consulta}</span><span class="n">falta enviar la cotización</span></div><div class="kpi warn"><span class="l">Cotización enviada</span><span class="v">${cnt.cotizacion}</span><span class="n">esperando respuesta</span></div><div class="kpi ${at?'bad':''}"><span class="l">Sin seguimiento</span><span class="v">${at}</span><span class="n">más de ${S.set.plazo} días sin contacto</span></div><div class="kpi ok"><span class="l">Clientes este mes</span><span class="v">${conv}</span><span class="n">${cnt.convertido} en total</span></div></div>
+    <div class="toolbar"><div class="search" style="width:100%;max-width:360px">${ico('search')}<input id="q-int" type="search" placeholder="Buscar por nombre, empresa o teléfono" value="${esc(S.iq||'')}" aria-label="Buscar interesados"></div><span class="sp"></span><div class="chips">${ch('abiertos','En curso',cnt.consulta+cnt.cotizacion)}${ch('atras','Sin seguimiento',at)}${ch('consulta','Pidieron info',cnt.consulta)}${ch('cotizacion','Cotización enviada',cnt.cotizacion)}${ch('convertido','Clientes',cnt.convertido)}${ch('descartado','No continuaron',cnt.descartado)}${ch('todos','Todos',S.prospects.length)}</div></div>
+    <section class="card"><div class="list">${ls.map(p=>`<div class="row wrap" data-go="interesado-${p.id}" style="cursor:pointer">${ico('person_search','style="color:var(--accent)"')}<div class="main-t"><div class="t">${esc(pNombre(p))}</div><div class="s">${p.empresa&&p.nombre?esc(p.nombre)+' · ':''}por ${esc(p.canal)}${p.interes?' · '+esc(p.interes):''}${p.cotiz?' · cotizado '+clp(p.cotiz.monto):''}</div></div><div class="r">${pPill(p)}${pDaysPill(p)}${prospAbierto(p)?waBtn(waOf(p),'',false):''}</div></div>`).join('')||`<div class="empty">${S.prospects.length?'No hay interesados en este filtro.':'Aún no hay interesados. Registra aquí a quien pide información por WhatsApp o correo, para no perder el seguimiento.'}</div>`}</div></section>
+    <p class="note">Un interesado se marca "sin seguimiento" si pasan más de ${S.set.plazo} días sin contacto. Agregar una nota cuenta como seguimiento. Cuando decide contratar, "Se hizo cliente" abre el registro del cliente con sus datos ya puestos.</p></div>`;
+};
+V.interesado = id => {
+  const p=prospById(id); if(!p) return top('Interesado no encontrado','',true)+'<div class="content"><p>Este interesado no existe o fue eliminado.</p><a class="link" href="#interesados">Volver</a></div>';
+  const cl=p.clientId?byId(p.clientId):null;
+  const acts = p.stage==='consulta' ? `<button class="btn pri" data-x="pCotiz" data-id="${p.id}">${ico('check')}Envié la cotización</button><button class="btn" data-x="msg" data-pid="${p.id}" data-tpl="cotiz">${ico('chat')}Escribir cotización</button><button class="btn" data-x="pConv" data-id="${p.id}">Se hizo cliente</button><button class="btn" data-x="pDesc" data-id="${p.id}">No continuó</button>`
+    : p.stage==='cotizacion' ? `<button class="btn pri" data-x="pConv" data-id="${p.id}">${ico('check')}Se hizo cliente: registrarlo</button><button class="btn" data-x="msg" data-pid="${p.id}" data-tpl="seguim">${ico('chat')}Mensaje de seguimiento</button><button class="btn" data-x="pDesc" data-id="${p.id}">No continuó</button>`
+    : p.stage==='convertido' ? (cl?`<a class="btn pri" href="#cliente-${cl.id}">Abrir ficha de ${esc(nombre(cl))}</a>`:'<span style="color:var(--muted)">Se registró como cliente.</span>')
+    : `<span style="color:var(--muted);flex:1">Motivo: ${esc(p.motivo||'—')}</span><button class="btn" data-x="pReab" data-id="${p.id}">Reabrir</button>`;
+  return top(esc(pNombre(p)),`${waBtn(waOf(p),'',true)}<button class="btn" data-x="pEdit" data-id="${p.id}">${ico('edit')}<span class="hide-sm">Editar</span></button>`,true) + `<div class="content" style="max-width:900px">
+    <div class="fhead"><div style="flex:1;min-width:0"><div class="meta"><span class="pill acc">Interesado</span>${pPill(p)}${pDaysPill(p)}</div><h2 class="nm" style="margin-top:6px">${esc(pNombre(p))}</h2><div class="meta">${p.empresa&&p.nombre?'<span>'+esc(p.nombre)+'</span>':''}<span>Consultó por ${esc(p.canal)} el ${fdate(p.hist[0].f)}</span></div></div></div>
+    <section class="next"><div class="top2"><span class="lbl">Siguiente paso</span></div><div class="bd"><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${acts}</div></div></section>
+    <div class="g2">
+      <section class="card"><div class="hd"><h2>Datos</h2><span class="sp"></span><button class="link" data-x="pEdit" data-id="${p.id}" style="background:none;border:0;font:inherit;cursor:pointer">Editar</button></div><div class="bd"><dl class="kv" style="margin:0">
+        <dt>Nombre</dt><dd>${esc(p.nombre||'—')}</dd><dt>Empresa</dt><dd>${esc(p.empresa||'—')}</dd><dt>Teléfono / WhatsApp</dt><dd class="num">${p.tel?(waOf(p)?`<a class="link" href="${waLink(waOf(p))}" target="_blank" rel="noopener">${esc(p.tel)}</a>`:esc(p.tel)):'—'}</dd><dt>Correo</dt><dd>${p.email?`<a class="link" href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:'—'}</dd>
+        <dt>Qué busca</dt><dd>${esc(p.interes||'—')}${p.planes>1?' · '+p.planes+' planes':''}</dd><dt>Cotización</dt><dd>${p.cotiz?esc(p.cotiz.plan)+' · '+clp(p.cotiz.monto)+' · enviada el '+fdate(p.cotiz.f):'Aún no enviada'}</dd></dl></div></section>
+      <section class="card"><div class="hd"><h2>Bitácora</h2><span class="sub">cada nota cuenta como seguimiento</span></div><div class="bd" style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><textarea class="inp" id="pnote-new" aria-label="Nueva nota" placeholder="Ej.: le escribí por WhatsApp; responde el lunes" style="flex:1;min-width:200px;min-height:44px"></textarea><button class="btn pri" data-x="pNote" data-id="${p.id}">Agregar nota</button></div>
+        <div class="log">${p.notas.map((n,i)=>({n,i})).reverse().map(({n})=>`<div class="it"><span class="when">${fdate(n.f)}</span><span style="white-space:pre-wrap">${esc(n.t)}</span></div>`).join('')||'<div class="empty" style="padding:8px">Aún no hay notas.</div>'}</div></div></section>
+    </div>
+    <div><button class="btn sm danger" data-x="pDel" data-id="${p.id}">${ico('trash','style="width:14px;height:14px"')}Eliminar interesado</button></div></div>`;
+};
+function prospModal(p){
+  const n=!p; p=p||{nombre:'',empresa:'',canal:'WhatsApp',tel:'',email:'',interes:'',planes:1};
+  modal({title:n?'Nuevo interesado':'Editar interesado',desc:'Alguien que pidió información y aún no es cliente.',ok:n?'Registrar':'Guardar',
+    body:`<div class="fgrid"><div class="field"><label for="m-pn">Nombre de la persona</label><input class="inp" id="m-pn" value="${esc(p.nombre)}"></div><div class="field"><label for="m-pe">Empresa</label><input class="inp" id="m-pe" value="${esc(p.empresa)}" placeholder="si la tiene"></div>
+      <div class="field"><label for="m-pcn">Cómo llegó</label><select class="inp" id="m-pcn">${CANALES.map(x=>`<option ${p.canal===x?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label for="m-pt">Teléfono / WhatsApp</label><input class="inp" id="m-pt" type="tel" value="${esc(p.tel)}" placeholder="+56 9 ..."></div>
+      <div class="field"><label for="m-pm">Correo</label><input class="inp" id="m-pm" type="email" inputmode="email" value="${esc(p.email)}"></div><div class="field"><label for="m-pp">Cuántos planes</label><input class="inp" id="m-pp" type="number" inputmode="numeric" min="1" value="${p.planes||1}"></div>
+      <div class="field full"><label for="m-pi">Qué busca</label><input class="inp" id="m-pi" value="${esc(p.interes)}" placeholder="Ej.: oficina virtual para constituir empresa; pregunta por plan semestral"></div>${n?dateField('m-pf','Fecha de la consulta'):''}</div>`,
+    onOk:l=>{ const v=id=>l.querySelector(id).value.trim(); const d={nombre:v('#m-pn'),empresa:v('#m-pe'),canal:v('#m-pcn'),tel:v('#m-pt'),email:v('#m-pm'),planes:Math.max(1,Number(v('#m-pp'))||1),interes:v('#m-pi')};
+      if(!d.nombre&&!d.empresa) return 'Escribe el nombre o la empresa.'; if(d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return 'El correo no parece válido.';
+      if(n){ const f=v('#m-pf')||TODAY_ISO; const np=normProsp(Object.assign({id:uid(),createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',hist:[{k:'consulta',f}],stage:'consulta'},d)); S.prospects.push(np); save(np); location.hash='#interesado-'+np.id; toast('Interesado registrado'); }
+      else { Object.assign(p,d); save(p); render(true); toast('Datos guardados'); } }});
+}
+function cotizModal(p){
+  const per0=(/semestr/i.test(p.interes)?'Semestral':/trimestr/i.test(p.interes)?'Trimestral':'Anual');
+  const l=modal({title:'Cotización enviada',desc:esc(pNombre(p))+'. Queda en "Cotización enviada" y se avisa si pasan '+S.set.plazo+' días sin seguimiento.',ok:'Guardar',
+    body:`<div class="fgrid"><div class="field"><label for="m-cp">Plan cotizado</label><select class="inp" id="m-cp">${['Anual','Semestral','Trimestral'].map(x=>`<option ${x===per0?'selected':''}>${x}</option>`).join('')}</select></div><div class="field"><label for="m-cm">Monto (CLP)</label><input class="inp" id="m-cm" type="number" inputmode="numeric" value="${montoDe(per0)*(p.planes||1)||''}"></div>${dateField('m-cf','Fecha de envío')}</div>`,
+    onOk:l=>{ const f=l.querySelector('#m-cf').value||TODAY_ISO; if(f<last(p).f) return 'La fecha no puede ser anterior a la consulta ('+fdate(last(p).f)+').';
+      p.cotiz={plan:l.querySelector('#m-cp').value,monto:Number(l.querySelector('#m-cm').value)||0,f}; p.hist.push({k:'cotizacion',f}); p.stage='cotizacion'; p.notas.push({f,t:'Cotización enviada: plan '+p.cotiz.plan.toLowerCase()+' por '+clp(p.cotiz.monto)+'.',by:S.user?S.user.email:''}); save(p); render(true); toast('Cotización registrada'); }});
+  l.querySelector('#m-cp').addEventListener('change',e=>{ const m=montoDe(e.target.value); if(m) l.querySelector('#m-cm').value=m*(p.planes||1); });
+}
+function convertProsp(p){
+  const per=p.cotiz?p.cotiz.plan:'Anual';
+  S.prefill={pid:p.id,canal:p.canal,data:{razon:p.empresa||'',contacto:p.empresa?p.nombre:'',rep:p.empresa?'':p.nombre,tel:p.tel,email:p.email,periodo:per,monto:(p.cotiz&&p.cotiz.monto&&(p.planes||1)===1)?p.cotiz.monto:montoDe(per),obs:p.interes?'Consultó por: '+p.interes:''}};
+  S.newTipo=p.empresa?'A':'B'; location.hash='#nuevo'; toast('Completa los datos y registra al cliente');
+}
+
+/* Plantillas de mensaje con los datos del cliente puestos solos */
+const DEF_PLANT = [
+  {id:'cambio',n:'Aviso de cambio de dirección',t:'Hola {representante}, le saludamos de OfiAmérica. Le escribimos por el servicio de oficina virtual de {cliente}: nuestra dirección cambia a {direccion}. Para mantener su domicilio tributario, le enviaremos un nuevo contrato con las mismas condiciones. ¿Nos confirma si desea continuar? Saludos cordiales, OfiAmérica.'},
+  {id:'datos',n:'Pedir datos para el contrato',t:'Hola {representante}, gracias por confiar en OfiAmérica. Para redactar el contrato de {cliente} necesitamos: razón social, RUT de la empresa, actividad económica, nombre y RUT del representante legal, su dirección y comuna, estado civil y profesión u oficio, teléfono y correo. Saludos, OfiAmérica.'},
+  {id:'vence',n:'Recordatorio de vencimiento',t:'Hola {representante}, le recordamos que el contrato de oficina virtual de {cliente} vence el {vence}. El valor de la renovación del plan {plan} es {monto}. ¿Desea renovar? Saludos, OfiAmérica.'},
+  {id:'cotiz',n:'Cotización',t:'Hola {representante}, gracias por escribir a OfiAmérica. Nuestro servicio de oficina virtual en {direccion} incluye domicilio tributario y comercial y recepción de correspondencia. Valores (IVA incluido): plan anual {anual} y plan semestral {semestral}. Si le interesa, le explicamos los pasos para contratar. Saludos, OfiAmérica.'},
+  {id:'seguim',n:'Seguimiento de cotización',t:'Hola {representante}, le escribimos de OfiAmérica para saber si pudo revisar la cotización de oficina virtual que le enviamos. Quedamos atentos a cualquier consulta. Saludos.'},
+  {id:'clave',n:'Pedir cambio de clave SII',t:'Hola {representante}, ya terminamos el trámite en el SII para {cliente}. Por seguridad, le recomendamos cambiar ahora su clave tributaria, ya que la compartió con nosotros para hacer la gestión. Nosotros ya borramos los mensajes donde venía. Saludos, OfiAmérica.'},
+  {id:'correo',n:'Aviso de correspondencia',t:'Hola {representante}, le avisamos que llegó correspondencia a nombre de {cliente} a nuestra dirección {direccion}. Puede retirarla o indicarnos cómo prefiere recibirla. Saludos, OfiAmérica.'},
+  {id:'factura',n:'Envío de factura',t:'Hola {representante}, le enviamos la factura del servicio de oficina virtual de {cliente} ({plan}, {monto}). Muchas gracias por su pago. Saludos, OfiAmérica.'}
+];
+const plantillas = () => Array.isArray(S.set.plantillas)&&S.set.plantillas.length ? S.set.plantillas : DEF_PLANT;
+function tplVals(x,isP){
+  if(isP) return {cliente:pNombre(x),representante:x.nombre||x.empresa||'',rut:'',plan:x.cotiz?'plan '+x.cotiz.plan.toLowerCase():'',monto:x.cotiz?clp(x.cotiz.monto):'',vence:''};
+  return {cliente:nombre(x),representante:x.contacto||x.rep||'',rut:x.rut||'',plan:String(x.periodo||'').toLowerCase(),monto:clp(x.monto),vence:vence(x)?fdate(vence(x)):''};
+}
+function fillTpl(t,x,isP){ const v=Object.assign({direccion:S.set.nuevaDir,anual:clp(montoDe('Anual')),semestral:clp(montoDe('Semestral')),hoy:fdate(TODAY_ISO)},tplVals(x,isP)); return String(t||'').replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/Hola ,/g,'Hola,'); }
+function msgModal(x,isP,tplId,onSent){
+  const ps=plantillas(); let ti=Math.max(0,ps.findIndex(p=>p.id===tplId));
+  const n=waOf(x); const em=x.email;
+  const l=modal({title:'Mensaje para '+esc(isP?pNombre(x):nombre(x)),desc:'El nombre y los datos del cliente se ponen solos. Revisa el texto antes de enviarlo.',ok:'Listo',
+    body:`<div class="field"><label for="m-tpl">Plantilla</label><select class="inp" id="m-tpl">${ps.map((p,i)=>`<option value="${i}" ${i===ti?'selected':''}>${esc(p.n)}</option>`).join('')}</select></div>
+      <div class="field"><label for="m-msg">Texto</label><textarea class="inp" id="m-msg" style="min-height:150px"></textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${n?`<a class="btn pri" id="m-wa" target="_blank" rel="noopener" href="#">${ico('chat')}Abrir en WhatsApp</a>`:'<span class="pill">Sin WhatsApp ni teléfono</span>'}${em?`<a class="btn" id="m-em" href="#">${ico('mail')}Abrir correo</a>`:''}<button type="button" class="btn" id="m-cp">${ico('copy')}Copiar</button></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)"><input type="checkbox" id="m-log" checked> Anotar en la bitácora que lo envié</label>`,
+    onOk:l=>{ if(l.querySelector('#m-log').checked && l.dataset.sent){ const t=ps[ti]?ps[ti].n:'Mensaje'; const nt={f:TODAY_ISO,t:'Mensaje enviado por '+l.dataset.sent+': '+t+'.',by:S.user?S.user.email:''}; x.notas.push(nt); if(onSent) onSent(x); save(x); render(true); } }});
+  const ta=l.querySelector('#m-msg');
+  const upd=()=>{ const t=ta.value; const w=l.querySelector('#m-wa'); if(w) w.href=waLink(n,t); const e=l.querySelector('#m-em'); if(e) e.href='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent((ps[ti]?ps[ti].n:'OfiAmérica')+' · '+(isP?pNombre(x):nombre(x)))+'&body='+encodeURIComponent(t); };
+  const load=()=>{ ta.value=fillTpl(ps[ti]?ps[ti].t:'',x,isP); upd(); };
+  l.querySelector('#m-tpl').addEventListener('change',e=>{ ti=Number(e.target.value); load(); });
+  ta.addEventListener('input',upd);
+  const w=l.querySelector('#m-wa'); if(w) w.addEventListener('click',()=>{ l.dataset.sent='WhatsApp'; });
+  const e2=l.querySelector('#m-em'); if(e2) e2.addEventListener('click',()=>{ l.dataset.sent='correo'; });
+  l.querySelector('#m-cp').addEventListener('click',()=>{ const t=ta.value; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Texto copiado')).catch(()=>{ ta.select(); try{ document.execCommand('copy'); toast('Texto copiado'); }catch(_){ toast('Selecciona el texto y cópialo'); } }); l.dataset.sent=l.dataset.sent||'mensaje copiado'; });
+  load();
+}
+
+/* Pendientes de seguimiento en Inicio */
+function seguimientoCard(){
+  const pa=prospAtras(), pt=petAbiertas(), co=correoPend(), sf=allPagosSF(), cl=S.clients.filter(clavePend), rr=S.clients.filter(c=>c.stage==='sii_rech'||c.stage==='rech_ab'), gr=S.clients.filter(c=>!isFin(c)&&giroRiesgo(c.giro).length);
+  const names = arr => arr.slice(0,4).map(c=>`<a class="link" href="#cliente-${c.id}">${esc(nombre(c))}</a>`).join(', ')+(arr.length>4?' y '+(arr.length-4)+' más':'');
+  const row=(icon,color,t,s,href)=>`<div class="row wrap">${ico(icon,'style="color:'+color+'"')}<div class="main-t"><div class="t" style="white-space:normal">${t}</div><div class="s" style="white-space:normal">${s}</div></div>${href?`<div class="r"><a class="btn sm" href="${href}">Ver</a></div>`:''}</div>`;
+  const rows=[
+    pa.length?row('person_search','var(--bad)',pa.length+' '+(pa.length===1?'interesado':'interesados')+' sin seguimiento','Pidieron información o se les cotizó y llevan más de '+S.set.plazo+' días sin contacto: '+pa.slice(0,4).map(p=>esc(pNombre(p))).join(', ')+(pa.length>4?'…':''),'#interesados'):'',
+    rr.length?row('alert','var(--bad)',rr.length+' '+(rr.length===1?'rechazo':'rechazos')+' del SII por corregir',names(rr),''):'',
+    sf.length?row('receipt_long','var(--warn)',sf.length+' '+(sf.length===1?'pago':'pagos')+' sin factura','Renovaciones u otros pagos registrados sin N° de factura · '+clp(sf.reduce((a,x)=>a+x.monto,0)),'#facturacion'):'',
+    co.length?row('mail','var(--warn)',co.length+' '+(co.length===1?'correspondencia por entregar':'correspondencias por entregar'),co.filter(o=>o.x.estado==='recibida').length+' por avisar al cliente','#correspondencia'):'',
+    pt.length?row('gavel','var(--accent)',pt.length+' '+(pt.length===1?'petición al SII abierta':'peticiones al SII abiertas'),pt.filter(x=>x.p.estado==='recibida').length+' recibidas, '+pt.filter(x=>x.p.estado==='admitida').length+' admitidas','#peticiones'):'',
+    cl.length?row('lock','var(--accent)','Recordatorio de clave SII: '+cl.length+' '+(cl.length===1?'cliente':'clientes'),'Borrar los mensajes con la clave o pedir que la cambien: '+names(cl),''):'',
+    gr.length?row('alert','var(--warn)',gr.length+' '+(gr.length===1?'caso abierto':'casos abiertos')+' con giro a revisar','Actividad de ventas u otra de las palabras de Ajustes: '+names(gr),''):''
+  ].filter(Boolean);
+  if(!rows.length) return '';
+  return `<section class="card"><div class="hd">${ico('checklist','style="color:var(--accent)"')}<h2>Seguimiento</h2><span class="sub">lo que suele quedar en el correo o en WhatsApp</span></div><div class="list">${rows.join('')}</div></section>`;
+}
+function pagosSFCard(){
+  const sf=allPagosSF();
+  return `<section class="card"><div class="hd">${ico('receipt_long','style="color:var(--warn)"')}<h2>Pagos sin factura</h2><span class="sub">renovaciones y otros pagos sin N° de factura</span></div>
+    <div class="list">${sf.map(x=>`<div class="row wrap">${tchip(x.c.tipo)}<a class="main-t" href="#cliente-${x.c.id}" style="text-decoration:none;color:inherit"><div class="t">${esc(nombre(x.c))}</div><div class="s">${esc(x.concepto)} · pagado el ${fdate(x.f)} · hace ${diffDays(x.f,TODAY_ISO)} d</div></a><div class="r"><span class="num hide-sm">${clp(x.monto)}</span><button class="btn sm pri" data-x="folio" data-id="${x.c.id}" data-kind="${x.kind}" data-ki="${x.ki==null?'':x.ki}" data-ri="${x.ri==null?'':x.ri}" data-i="${x.i==null?'':x.i}">Registrar factura</button></div></div>`).join('')||'<div class="empty">Todos los pagos tienen su factura.</div>'}</div></section>`;
+}
+function ajustesExtra(){
+  const ps=plantillas();
+  return `<section class="card"><div class="hd"><h2>Giros a revisar</h2><span class="sub">aviso al registrar un cliente</span></div><div class="bd"><div class="field"><label for="set-giros">Palabras, separadas por coma</label><textarea class="inp" id="set-giros" style="min-height:60px">${esc(S.set.giros||'')}</textarea><span class="hint">Si el giro del cliente contiene alguna, el formulario y la ficha muestran "Giro a revisar".</span></div></div></section>
+  <section class="card"><div class="hd"><h2>Mensajes</h2><span class="sub">plantillas para WhatsApp y correo</span><span class="sp"></span><button class="btn sm" data-x="tplAdd">${ico('plus','style="width:14px;height:14px"')}Agregar</button></div>
+    <div class="bd" style="display:flex;flex-direction:column;gap:14px"><p class="note" style="margin:0">Se reemplazan solos: {cliente}, {representante}, {rut}, {plan}, {monto}, {vence}, {direccion}, {anual}, {semestral}, {hoy}.</p>
+    ${ps.map((p,i)=>`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:12px"><div style="display:flex;gap:8px;align-items:center"><input class="inp" data-tpln="${i}" value="${esc(p.n)}" aria-label="Nombre de la plantilla" style="font-weight:600"><button class="btn sm ghost" data-x="tplDel" data-i="${i}" aria-label="Borrar plantilla">${ico('trash','style="width:14px;height:14px"')}</button></div><textarea class="inp" data-tplt="${i}" aria-label="Texto de la plantilla" style="min-height:84px">${esc(p.t)}</textarea></div>`).join('')}
+    <div><button class="btn sm ghost" data-x="tplReset">Restaurar las plantillas originales</button></div></div></section>`;
+}
+
+/* Excel: hojas nuevas */
+function exportExtras(add){
+  add('Peticiones SII', petList().map(({c,p})=>({'Cliente':nombre(c),'RUT':c.rut,'Materia':p.materia,'Folio':p.folio,'Fecha ingreso':p.f,'Estado':PET_EST[p.estado]?PET_EST[p.estado][0]:p.estado,'Desde':petDesde(p),'Nota':p.nota||''})));
+  add('Correspondencia', corList().map(({c,x})=>({'Cliente':c?nombre(c):(x.dest||''),'Registrado':c?'Sí':'No','Llegó':x.f,'Tipo':x.tipo,'Remitente':x.remitente,'Descripción':x.desc,'Estado':COR_EST[x.estado][0],'Avisado':x.fAviso||'','Entregada':x.fEntrega||''})));
+  const rs=[]; S.clients.forEach(c=>(c.rechazos||[]).forEach(r=>rs.push({'Cliente':nombre(c),'RUT':c.rut,'Caso':c.tipo,'Fecha':r.f,'Causa':r.causa,'Motivo':r.motivo,'Reintento':r.fReint||''}))); add('Rechazos SII', rs);
+  add('Interesados', S.prospects.map(prospRow));
+}
+const prospRow = p => ({'Nombre':p.nombre,'Empresa':p.empresa,'Canal':p.canal,'Teléfono':p.tel,'Correo':p.email,'Qué busca':p.interes,'Planes':p.planes,'Estado':PST[p.stage][0],'Consulta':p.hist[0].f,'Último contacto':prospLast(p),'Plan cotizado':p.cotiz?p.cotiz.plan:'','Monto cotizado':p.cotiz?p.cotiz.monto:'','Fecha cotización':p.cotiz?p.cotiz.f:'','Motivo':p.motivo||''});
+
+/* Eventos de esta sección (data-x) */
+document.addEventListener('click',e=>{
+  if(e.target.closest('.layer')){ const b=e.target.closest('[data-x="petDel"]'); if(b){ const c=byId(b.dataset.id), i=Number(b.dataset.i); if(c&&c.peticiones[i]){ c.peticiones.splice(i,1); note(c,TODAY_ISO,'Se borró una petición al SII.'); save(c); closeLayers(); render(true); toast('Petición borrada'); } } return; }
+  const b=e.target.closest('[data-x]'); if(!b) return;
+  const x=b.dataset.x; const c=b.dataset.id?byId(b.dataset.id):null; const p=b.dataset.id?prospById(b.dataset.id):null; const i=b.dataset.i!==undefined&&b.dataset.i!==''?Number(b.dataset.i):null;
+  e.preventDefault();
+  if(x==='msg'){ if(b.dataset.pid){ const pp=prospById(b.dataset.pid); if(pp) msgModal(pp,true,b.dataset.tpl); } else if(c){ const tp=b.dataset.tpl||(c.stage==='por_contactar'||c.stage==='contactado'?'cambio':c.stage==='sol_datos'?'datos':porVencer(c)?'vence':''); msgModal(c,false,tp,b.dataset.tpl==='clave'?(cc=>{ if(!cc.claveAviso) cc.claveAviso=TODAY_ISO; }):null); } }
+  else if(x==='pfilter'){ S.pfilter=b.dataset.v; render(true); }
+  else if(x==='cofilter'){ S.cofilter=b.dataset.v; render(true); }
+  else if(x==='ifilter'){ S.ifilter=b.dataset.v; render(true); }
+  else if(x==='petAdd'){ petModal(c,null); }
+  else if(x==='petEdit' && c){ petModal(c,i); }
+  else if(x==='petNext' && c){ const pt=c.peticiones[i]; const nx=pt&&PET_NEXT[pt.estado]; if(!nx) return; pt.estado=nx; pt.hist=(pt.hist||[]).concat([{e:nx,f:TODAY_ISO}]); note(c,TODAY_ISO,'Petición al SII '+(pt.folio?pt.folio+' ':'')+'quedó '+PET_EST[nx][0].toLowerCase()+'.'); save(c); render(true); toast('Petición '+PET_EST[nx][0].toLowerCase()); }
+  else if(x==='corAdd'){ correoModal(c); }
+  else if(x==='corMore'){ S.corMore=b.dataset.id; render(true); }
+  else if(x==='corAviso' && c){ const it=c.correo[i]; if(!it) return; msgModal(c,false,'correo',cc=>{ it.estado='avisada'; it.fAviso=TODAY_ISO; }); }
+  else if(x==='corEntr'){ const it=c?c.correo[i]:(S.set.correoSueltos||[])[i]; if(!it) return; it.estado='entregada'; it.fEntrega=TODAY_ISO; if(c){ note(c,TODAY_ISO,'Entregada '+String(it.tipo||'correspondencia').toLowerCase()+(it.remitente?' de '+it.remitente:'')+'.'); save(c); } else saveSettings(); render(true); toast('Marcada como entregada'); }
+  else if(x==='corDel'){ confirmModal('Borrar registro','Se borra este registro de correspondencia.','Borrar',()=>{ if(c){ c.correo.splice(i,1); save(c); } else { S.set.correoSueltos.splice(i,1); saveSettings(); } render(true); toast('Registro borrado'); }); }
+  else if(x==='rech' && c){ rechazoModal(c); }
+  else if(x==='rechReint' && c){ const r=c.rechazos[i]; if(!r) return; r.fReint=TODAY_ISO; note(c,TODAY_ISO,'Reintento ante el SII tras el rechazo del '+fdate(r.f)+'.'); save(c); render(true); toast('Reintento registrado'); }
+  else if(x==='rechDel' && c){ confirmModal('Borrar rechazo','Se quita este rechazo de la lista (la nota en la bitácora se mantiene).','Borrar',()=>{ c.rechazos.splice(i,1); save(c); render(true); }); }
+  else if(x==='claveRec' && c){ c.claveF=TODAY_ISO; note(c,TODAY_ISO,'Clave SII recibida (no se guarda en el sistema).'); save(c); render(true); toast('Clave marcada como recibida'); }
+  else if(x==='claveBorr' && c){ c.claveBorrada=c.claveBorrada?'':TODAY_ISO; if(c.claveBorrada) note(c,TODAY_ISO,'Borré los mensajes con la clave SII.'); save(c); render(true); }
+  else if(x==='claveAv' && c){ c.claveAviso=c.claveAviso?'':TODAY_ISO; if(c.claveAviso) note(c,TODAY_ISO,'Le pedí al cliente que cambie su clave SII.'); save(c); render(true); }
+  else if(x==='folio' && c){ const d=b.dataset; const o={kind:d.kind,ki:d.ki===''?null:Number(d.ki),ri:d.ri===''?null:Number(d.ri),i:d.i===''?null:Number(d.i)}; const it=pagosSinFactura(c).find(y=>y.kind===o.kind&&(o.kind==='renov'?y.ki===o.ki&&y.ri===o.ri:y.i===o.i)); if(it) folioModal(c,it); }
+  else if(x==='pAdd'){ prospModal(null); }
+  else if(x==='pEdit' && p){ prospModal(p); }
+  else if(x==='pCotiz' && p){ cotizModal(p); }
+  else if(x==='pConv' && p){ convertProsp(p); }
+  else if(x==='pDesc' && p){ modal({title:'No continuó',desc:esc(pNombre(p)),ok:'Guardar',danger:true,body:`<div class="field"><label for="m-pdm">Motivo</label><input class="inp" id="m-pdm" placeholder="Ej.: eligió otra oficina; no respondió"></div>`,onOk:l=>{ const m=l.querySelector('#m-pdm').value.trim(); p.motivo=m; p.hist.push({k:'descartado',f:TODAY_ISO}); p.stage='descartado'; p.notas.push({f:TODAY_ISO,t:'No continuó'+(m?': '+m:'')+'.',by:S.user?S.user.email:''}); save(p); render(true); toast('Marcado como "no continuó"'); }}); }
+  else if(x==='pReab' && p){ const k=p.cotiz?'cotizacion':'consulta'; p.hist.push({k,f:TODAY_ISO}); p.stage=k; p.motivo=''; save(p); render(true); toast('Reabierto'); }
+  else if(x==='pNote' && p){ const t=document.getElementById('pnote-new'); const v=t.value.trim(); if(!v){ t.focus(); return; } p.notas.push({f:TODAY_ISO,t:v,by:S.user?S.user.email:''}); save(p); render(true); toast('Nota agregada'); }
+  else if(x==='pDel' && p){ confirmModal('Eliminar interesado','Se borrará <b>'+esc(pNombre(p))+'</b> con sus notas.','Eliminar',()=>{ S.prospects=S.prospects.filter(y=>y.id!==p.id); api.deleteClient(p.id); location.hash='#interesados'; toast('Interesado eliminado'); }); }
+  else if(x==='tplAdd'){ S.set.plantillas=plantillas().concat([{id:uid(),n:'Nueva plantilla',t:'Hola {representante}, '}]); saveSettings(); render(true); }
+  else if(x==='tplDel'){ const ps=plantillas().slice(); ps.splice(i,1); S.set.plantillas=ps.length?ps:null; saveSettings(); render(true); toast('Plantilla borrada'); }
+  else if(x==='tplReset'){ confirmModal('Restaurar plantillas','Se reemplazan tus plantillas por las originales.','Restaurar',()=>{ S.set.plantillas=null; saveSettings(); render(true); toast('Plantillas restauradas'); }); }
+});
+document.addEventListener('change',e=>{
+  const t=e.target; if(t.closest('.layer')) return;
+  if(t.id==='set-giros'){ S.set.giros=t.value; saveSettings(); toast('Giros a revisar guardados'); }
+  if(t.dataset.tpln!==undefined||t.dataset.tplt!==undefined){ const ps=JSON.parse(JSON.stringify(plantillas())); const i=Number(t.dataset.tpln!==undefined?t.dataset.tpln:t.dataset.tplt); if(!ps[i]) return; if(t.dataset.tpln!==undefined) ps[i].n=t.value.trim()||ps[i].n; else ps[i].t=t.value; S.set.plantillas=ps; saveSettings(); toast('Plantilla guardada'); }
+});
+let xTimer;
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='f-giro'){ const w=document.getElementById('giro-warn'); if(w) w.innerHTML=giroWarn(t.value); }
+  if(t.id==='q-pet'||t.id==='q-int'){ clearTimeout(xTimer); xTimer=setTimeout(()=>{ const pos=t.selectionStart; if(t.id==='q-pet') S.pq=t.value; else S.iq=t.value; render(true); const n=document.getElementById(t.id); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} } },180); }
+});
+
 /* ---------- Marco ---------- */
 function top(title, actions='', back=false){
   return `<header class="top">${back?`<button class="back" data-act="back" aria-label="Volver">${ico('back')}</button>`:''}<h1>${title}</h1><span class="sp"></span>
@@ -599,13 +960,13 @@ function top(title, actions='', back=false){
 const syncPill = () => { const n=pendingCount(); return n?`<button class="pill warn" data-act="flush" title="Cambios guardados en este equipo, pendientes de enviar">${ico('cloud','style="width:14px;height:14px"')}${n} sin enviar</button>`:''; };
 function shell(view, inner){
   const at=atrasados().length, sf=sinFacturar().length;
-  const navKey = view==='cliente'||view==='editar'||view==='nuevo'?'clientes':view;
+  const navKey = view==='cliente'||view==='editar'||view==='nuevo'?'clientes':view==='interesado'?'interesados':view;
   const a=(k,i,l,ct)=>`<a href="#${k}" class="${navKey===k?'on':''}">${ico(i)}<span>${l}</span>${ct?`<span class="ct">${ct}</span>`:''}</a>`;
-  const morekeys=['facturacion','contratos','reporte','ajustes','mas'];
+  const morekeys=['facturacion','contratos','reporte','ajustes','mas','interesados','interesado','peticiones','correspondencia'];
   const paAlert=S.clients.filter(c=>cStat(c)==='pa'&&paDias(curK(c))>S.set.plazo).length;
   return `<div class="shell"><aside class="side"><div class="brand">${LOGO}<div><div class="w">OfiAmérica</div><div class="s">Gestión de clientes</div></div></div>
     <a class="btn pri" href="#nuevo" style="margin:0 4px 10px">${ico('plus')}Nuevo cliente</a>
-    <nav class="nav">${a('inicio','home','Inicio',at)}${a('tablero','board','Tablero')}${a('clientes','users','Clientes')}${a('cambio','move','Cambio de dirección')}${a('facturacion','invoice','Facturación',sf)}${a('contratos','cal','Contratos',paAlert)}${a('reporte','report','Reporte mensual')}
+    <nav class="nav">${a('inicio','home','Inicio',at)}${a('tablero','board','Tablero')}${a('clientes','users','Clientes')}${a('cambio','move','Cambio de dirección')}${a('facturacion','invoice','Facturación',sf)}${a('contratos','cal','Contratos',paAlert)}${a('reporte','report','Reporte mensual')}<div class="sec">Seguimiento</div>${a('interesados','person_search','Interesados',prospAtras().length)}${a('peticiones','gavel','Peticiones al SII',petAbiertas().length)}${a('correspondencia','mail','Correspondencia',correoPend().length)}
     <div class="sec">Herramientas</div>${a('ajustes','gear','Ajustes')}</nav>
     <div class="me"><span class="avatar">${esc(initials())}</span><div style="min-width:0;flex:1"><div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis">${esc(me())}</div><div style="font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis">${esc(S.user?S.user.email:'')}</div></div><button class="btn ghost sm" data-act="logout" title="Cerrar sesión" aria-label="Cerrar sesión" style="padding:0 8px">${ico('out')}</button></div></aside>
   <main class="main" id="main">${inner}</main>
@@ -627,6 +988,7 @@ function render(keepScroll){
   const scroll = keepScroll && document.getElementById('main') ? document.getElementById('main').scrollTop : 0;
   if((m=h.match(/^cliente-([\w-]+)$/))){ view='cliente'; html=V.cliente(m[1]); }
   else if((m=h.match(/^editar-([\w-]+)$/))){ view='editar'; html=V.editar(m[1]); }
+  else if((m=h.match(/^interesado-([\w-]+)$/))){ view='interesado'; html=V.interesado(m[1]); }
   else if((m=h.match(/^contratos-(porv|pa|venc|vig|susp)$/))){ view='contratos'; if(prevHash!==h) S.kfilter=m[1]; html=V.contratos(); }
   else if(h==='contratos'){ view='contratos'; if(prevHash!==h&&!keepScroll) S.kfilter=''; html=V.contratos(); }
   else if(h==='tablero-atrasados'){ view='tablero'; if(prevHash!==h) S.boardFilter='late'; html=V.tablero(true); }
@@ -636,7 +998,7 @@ function render(keepScroll){
   const mn=document.getElementById('main'); if(mn) mn.scrollTop=scroll;
   prevHash=h; S.stale=false;
 }
-window.addEventListener('hashchange',()=>{ if(/access_token|error_description/.test(location.hash)) return; S.editDate=null; S.obsEdit=null; S.advDate=null; S.editTipo=null; closeLayers(); render(false); });
+window.addEventListener('hashchange',()=>{ if(/access_token|error_description/.test(location.hash)) return; if(location.hash!=='#nuevo') S.prefill=null; S.editDate=null; S.obsEdit=null; S.advDate=null; S.editTipo=null; closeLayers(); render(false); });
 
 /* ---------- Modales y avisos ---------- */
 const closeLayers = () => document.querySelectorAll('.layer').forEach(l=>l.remove());
@@ -655,7 +1017,9 @@ const dateField = (id,label,val) => `<div class="field"><label for="${id}">${lab
 function advance(c, a, dateStr, extra){
   const d=dateStr||TODAY_ISO;
   if(d<last(c).f) return 'La fecha no puede ser anterior al paso anterior ('+fdate(last(c).f)+').';
+  const prevSt=c.stage;
   c.hist.push({k:a.to,f:d}); c.stage=a.to;
+  if((prevSt==='sii_rech'||prevSt==='rech_ab') && Array.isArray(c.rechazos)){ const r=c.rechazos.filter(x=>!x.fReint).pop(); if(r) r.fReint=d; }
   if(extra) extra(c,d);
   save(c); S.advDate=null;
   render(true); toast('Listo: '+(a.to==='baja'?'baja registrada':stLabel(a.to).toLowerCase()));
@@ -675,9 +1039,10 @@ function doAction(c,a,d){
   }
   if(a.modal==='factura'){ facturaModal(c,d); return; }
   if(a.modal==='rech'){
-    modal({title:'El SII rechazó la solicitud',desc:esc(nombre(c))+'. El motivo queda en la bitácora para corregirlo.',ok:'Registrar rechazo',danger:true,
-      body:`<div class="field"><label for="m-rm">Motivo del rechazo</label><textarea class="inp" id="m-rm" placeholder="Ej.: falta firma del representante en el contrato"></textarea></div>`,
-      onOk:l=>{ const m=l.querySelector('#m-rm').value.trim(); if(!m) return 'Escribe el motivo del rechazo.'; return advance(c,a,d,cc=>note(cc,d,'El SII rechazó la solicitud de cambio de domicilio: '+m)); }});
+    const ab=a.to==='rech_ab';
+    modal({title:ab?'El SII rechazó la acreditación':'El SII rechazó la solicitud',desc:esc(nombre(c))+'. El motivo queda en la bitácora y en "Rechazos del SII" para corregirlo.',ok:'Registrar rechazo',danger:true,
+      body:`<div class="field"><label for="m-rm">Motivo del rechazo</label><textarea class="inp" id="m-rm" placeholder="${ab?'Ej.: no pudo validar la firma electrónica (FirmaYa); pide firma avanzada o ante notario':'Ej.: falta firma del representante en el contrato'}"></textarea></div><div class="field"><label for="m-rc">Causa</label><select class="inp" id="m-rc">${RECH_CAUSAS.map(x=>`<option>${x}</option>`).join('')}</select></div>`,
+      onOk:l=>{ const m=l.querySelector('#m-rm').value.trim(); if(!m) return 'Escribe el motivo del rechazo.'; const causa=l.querySelector('#m-rc').value; return advance(c,a,d,cc=>{ cc.rechazos.push({id:uid(),f:d,causa,motivo:m,fReint:''}); note(cc,d,(ab?'El SII rechazó la acreditación del domicilio':'El SII rechazó la solicitud de cambio de domicilio')+' ('+causa.toLowerCase()+'): '+m); }); }});
     return;
   }
   if(a.modal==='baja'){ bajaModal(c,a.bt,d); return; }
@@ -725,9 +1090,9 @@ function paModal(c,step){
     body:`${dateField('m-pf','Fecha')}<div class="note">Queda en "PA pendiente". Si pasan más de ${S.set.plazo} días sin enviarla al SII, aparece como alerta en Inicio.</div>`,
     onOk:l=>{ const f=l.querySelector('#m-pf').value; if(!f) return 'Falta la fecha.'; k.pa={pend:f}; note(c,f,'Petición Administrativa pendiente (contrato vencido sin renovar).'); save(c); render(true); toast('PA pendiente desde el '+fdate(f)); }});
   else modal({title:'PA enviada al SII',desc:esc(nombre(c))+' · pendiente desde el '+fdate(k.pa.pend),ok:'Registrar envío',
-    body:`${dateField('m-pe','Fecha de envío')}<div class="note">El contrato queda <b>suspendido</b> y el cliente pasa al caso D, fuera del proceso de cambio de dirección.</div>`,
+    body:`${dateField('m-pe','Fecha de envío')}<div class="field"><label for="m-pefo">Folio de la petición en el SII</label><input class="inp mono" id="m-pefo" placeholder="opcional, puedes agregarlo después"></div><div class="note">Queda también en "Peticiones al SII" como recibida. El contrato queda <b>suspendido</b> y el cliente pasa al caso D, fuera del proceso de cambio de dirección.</div>`,
     onOk:l=>{ const f=l.querySelector('#m-pe').value; if(!f) return 'Falta la fecha.'; if(f<k.pa.pend) return 'No puede ser anterior a la fecha en que quedó pendiente.';
-      k.pa.env=f; c.susp=true; note(c,f,'Petición Administrativa enviada al SII.');
+      k.pa.env=f; c.susp=true; const pfo=l.querySelector('#m-pefo').value.trim(); c.peticiones.push({id:uid(),f,folio:pfo,materia:PET_MAT[0],estado:'recibida',hist:[{e:'recibida',f}],nota:'Contrato vencido sin renovar.'}); note(c,f,'Petición Administrativa enviada al SII'+(pfo?' (folio '+pfo+')':'')+'.');
       if(c.tipo!=='D'){ c.tipoAntes=c.tipo; c.tipo='D'; c.baja={t:'No renueva',m:'Contrato vencido sin renovar. Petición Administrativa enviada al SII.',f}; c.hist.push({k:'baja',f:f<last(c).f?last(c).f:f}); c.stage='baja'; }
       save(c); render(true); toast('PA enviada: contrato suspendido'); }});
 }
@@ -769,7 +1134,7 @@ async function exportXlsx(what){
   const wb = XLSX.utils.book_new();
   const add = (name, rows) => { const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'(sin datos)':''}]); const keys=Object.keys(rows[0]||{'(sin datos)':''}); ws['!cols']=keys.map(k=>({wch:Math.min(48,Math.max(k.length, ...rows.slice(0,200).map(r=>String(r[k]??'').length))+2)})); XLSX.utils.book_append_sheet(wb, ws, name); };
   const planCols = c => ({'Plan':c.plan||c.periodo||'','Monto del plan':Number(c.monto)||0});
-  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Patente':c.patente||'','Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'Correo':c.email,'Persona de contacto':c.contacto,'Dirección anterior':c.dirAnt,'Fecha transferencia':c.transf&&c.transf.f||'','Inicio contrato':k?k.inicio:'','Aceptación del cambio':fAcepta(c),'Contrato inicial (cliente desde)':c.clienteDesde||'',...Object.fromEntries(anexosOf(c).map((f,i)=>['Anexo '+(i+1),f])),'Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
+  const cliRow = c => { const k=curK(c); return {'Razón social':nombre(c),'RUT empresa':c.rut,'Nombre de fantasía':c.fantasia,'Actividad económica':c.giro,'Patente':c.patente||'','Caso':c.tipo,'Tipo de caso':TIPO[c.tipo],'Origen':c.origen==='existente'?'Existente':'Nuevo','Etapa':stLabel(c.stage),'Desde':c.hist.length?last(c).f:'','Días en etapa':isFin(c)?'':daysIn(c),'Atrasado':isLate(c)?'Sí':'','Representante legal':c.rep,'RUT representante':c.repRut,'Dirección representante':c.repDir,'Comuna':c.repComuna,'Estado civil':c.repEC,'Oficio':c.repOficio,'Teléfono':c.tel,'WhatsApp':c.wa||'','Correo':c.email,'Persona de contacto':c.contacto,'Contador o intermediario':c.intermediario||'','Dirección anterior':c.dirAnt,'Fecha transferencia':c.transf&&c.transf.f||'','Inicio contrato':k?k.inicio:'','Aceptación del cambio':fAcepta(c),'Contrato inicial (cliente desde)':c.clienteDesde||'',...Object.fromEntries(anexosOf(c).map((f,i)=>['Anexo '+(i+1),f])),'Plan':c.plan||'','Duración':c.periodo||'','Monto':Number(c.monto)||0,'Estado contrato':k?KST[kStat(k)][0]:'','Vencimiento':k?kVenc(k):'','Factura N°':c.factura?c.factura.num:'','Fecha factura':c.factura?c.factura.f:'','Baja':c.baja?c.baja.t:'','Motivo baja':c.baja?c.baja.m:'','Fecha baja':c.baja?c.baja.f:'','Datos de contrato':faltan(c).length?'Faltan '+faltan(c).length:'Completos','Observaciones':c.obs,'Enlace contrato':c.enlace}; };
   let file='clientes';
   if(what==='clientes'||what==='todo'){ add('Clientes', S.clients.slice().sort((a,b)=>nombre(a).localeCompare(nombre(b))).map(cliRow)); }
   if(what==='todo'){
@@ -783,10 +1148,14 @@ async function exportXlsx(what){
     add('Etapas', hs);
     const ns=[]; S.clients.forEach(c=>c.notas.forEach(n=>ns.push({'Cliente':nombre(c),'Fecha':n.f,'Nota':n.t,'Por':n.by||''})));
     add('Bitácora', ns);
+    exportExtras(add);
     file='ofiamerica-completo';
   }
   if(what==='facturas'||what==='todo'){ add('Facturas', S.clients.filter(c=>c.factura).sort((a,b)=>a.factura.f.localeCompare(b.factura.f)).map(c=>({'Cliente':nombre(c),'RUT':c.rut,'Caso':c.tipo,...planCols(c),'Factura N°':c.factura.num,'Fecha':c.factura.f,'Monto facturado':Number(c.factura.monto)||0}))); if(what==='facturas') file='facturas'; }
   if(what==='cambio'){ add('Cambio de dirección', S.clients.filter(enProceso).map(c=>({'Cliente':nombre(c),'RUT':c.rut,'Respuesta':RESP[respuesta(c)][0],'Etapa':stLabel(c.stage),'Desde':last(c).f,...planCols(c),'Estado contrato':curK(c)?KST[cStat(c)][0]:'','Teléfono':c.tel,'Correo':c.email}))); file='cambio-direccion'; }
+  if(what==='peticiones'){ const t=[]; exportExtras((n,r)=>{ if(n==='Peticiones SII') t.push(r); }); add('Peticiones SII', t[0]); file='peticiones-sii'; }
+  if(what==='correspondencia'){ const t=[]; exportExtras((n,r)=>{ if(n==='Correspondencia') t.push(r); }); add('Correspondencia', t[0]); file='correspondencia'; }
+  if(what==='interesados'){ add('Interesados', S.prospects.map(prospRow)); file='interesados'; }
   if(what==='reporte'){
     const ym=(S.rmonth||curYM()).split('-').map(Number); const r=monthStats(ym[0],ym[1]);
     add('Resumen', [{'Mes':MESL[ym[1]]+' '+ym[0],'Cerrados':r.cerrados.length,'Por firmar':r.porFirmar.length,'Sin respuesta':r.sinResp.length,'En proceso':r.enProceso.length,'No aceptan el cambio':r.noAcepta.length,'No renuevan':r.noRenueva.length,'Ingreso del mes':r.ingreso,'Facturas nuevas':r.facturas.length,'Renovaciones facturadas':r.renov.length,'Otros pagos':r.otros.length}]);
@@ -806,7 +1175,7 @@ async function deliver(blob, name){
   toast('Archivo listo: '+name);
 }
 function backup(){
-  const data={app:'OfiAmérica · Gestión de clientes',version:__APP_VERSION__,exportado:new Date().toISOString(),ajustes:S.set,clientes:S.clients};
+  const data={app:'OfiAmérica · Gestión de clientes',version:__APP_VERSION__,exportado:new Date().toISOString(),ajustes:S.set,clientes:S.clients,interesados:S.prospects};
   deliver(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}),'respaldo-ofiamerica-'+TODAY_ISO+'.json');
 }
 
@@ -880,6 +1249,7 @@ document.addEventListener('change',e=>{
       body:dateField('m-sf','Fecha'),
       onOk:l=>{ const f=l.querySelector('#m-sf').value||TODAY_ISO; if(f<last(c).f) return 'La fecha no puede ser anterior al último paso ('+fdate(last(c).f)+').'; c.hist.push({k,f}); c.stage=k; note(c,f,'Etapa cambiada a mano: '+stLabel(k)+'.'); save(c); render(true); toast('Etapa cambiada'); }}); }
   if(t.id==='rmonth'){ S.rmonth=t.value; render(true); }
+  if(t.id==='cint'){ S.cint=t.value; render(true); }
   if(t.id==='set-plazo'){ S.set.plazo=Math.min(60,Math.max(1,Number(t.value)||3)); saveSettings(); render(true); toast('Ahora un caso se atrasa después de '+S.set.plazo+' días'); }
   if(t.id==='set-anticipo'){ S.set.anticipo=Math.min(365,Math.max(1,Number(t.value)||30)); saveSettings(); render(true); toast('Aviso de vencimiento: '+S.set.anticipo+' días antes'); }
   if(t.dataset.monto){ S.set.montos=Object.assign({},S.set.montos,{[t.dataset.monto]:Math.max(0,Number(t.value)||0)}); saveSettings(); toast('Valor del plan '+t.dataset.monto.toLowerCase()+' guardado'); }
@@ -917,6 +1287,7 @@ document.addEventListener('submit',e=>{
   const per=g('periodo')||'Anual';
   const data={razon:g('razon'),fantasia:g('fantasia'),giro:g('giro'),patente:['Sí','No'].includes(g('patente'))?g('patente'):'',rut:r,rep:g('rep'),repRut:rr,repDir:g('repdir'),repComuna:g('repcom'),repEC:g('repec'),repOficio:g('repof'),contacto:g('contacto'),email:em,tel:g('tel'),plan:'Oficina virtual '+per.toLowerCase(),monto:Number(g('monto'))||montoDe(per),periodo:per,obs:g('obs'),enlace:enl};
   if(document.getElementById('f-dir')) data.dirAnt=g('dir');
+  data.wa=g('wa'); data.intermediario=g('interm');
   if(g('facepta') && g('facepta')>TODAY_ISO) return fail('La fecha de aceptación del cambio no puede ser futura.');
   if(document.getElementById('f-desde')){ const d=g('desde'); if(d && d>TODAY_ISO) return fail('La fecha "Cliente desde" no puede ser futura.'); data.clienteDesde=d; }
   if(existing && S.editTipo && S.editTipo.id===id && S.editTipo.t!==existing.tipo && existing.tipo!=='D'){
@@ -940,6 +1311,8 @@ document.addEventListener('submit',e=>{
   const c=normClient(Object.assign({id:uid(),tipo,origen:isC?'existente':'nuevo',createdAt:new Date().toISOString(),createdBy:S.user?S.user.email:'',notas:[],factura:null,baja:null,clave:false,contratos:[],transf:isC?null:{f,ref:g('tr')},hist,stage:et,clave:ord.indexOf(et)>=ord.indexOf('clave')&&ord.includes('clave')},data));
   if(et!==ord[0]) note(c,TODAY_ISO,'Registrado en la etapa "'+stLabel(et)+'" (caso que ya venía avanzado).');
   applyDates(c,g); if(!isC) c.transf={f,ref:g('tr')};
+  if(S.prefill && S.prefill.pid){ const p=prospById(S.prefill.pid); if(p){ p.hist.push({k:'convertido',f:TODAY_ISO}); p.stage='convertido'; p.clientId=c.id; save(p); } note(c,TODAY_ISO,'Venía de Interesados (consulta por '+(S.prefill.canal||'contacto')+').'); }
+  S.prefill=null;
   S.clients.push(c); save(c); S.newTipo=null; location.hash='#cliente-'+c.id; toast('Cliente registrado en la etapa "'+stLabel(c.stage)+'"');
 });
 
@@ -963,7 +1336,7 @@ async function loadData(){
   try{
     await flush();
     const {clients,settings}=await api.loadAll();
-    S.clients=clients.map(normClient);
+    splitRows(clients);
     S.clients.filter(c=>c._mig).forEach(c=>{ delete c._mig; save(c); });
     S.set=Object.assign(JSON.parse(JSON.stringify(DEF_SETTINGS)),settings||{});
     S.loaded=true; S.loadErr=null; render();
@@ -979,7 +1352,8 @@ let subscribed=false;
 const busy = () => !!document.querySelector('.layer') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.id!=='gsearch') || !!document.getElementById('cform');
 function rerenderRemote(){ if(!S.loaded) return; if(busy()) S.stale=true; else render(true); }
 function onRemoteClient(type,payload){
-  if(type==='delete'){ S.clients=S.clients.filter(c=>c.id!==payload); }
+  if(type==='delete'){ S.clients=S.clients.filter(c=>c.id!==payload); S.prospects=S.prospects.filter(p=>p.id!==payload); }
+  else if(payload && payload.kind==='prospecto'){ const p=normProsp(payload); const i=S.prospects.findIndex(x=>x.id===p.id); if(i>=0){ if((S.prospects[i].updatedAt||'')>(p.updatedAt||'')) return; S.prospects[i]=p; } else S.prospects.push(p); }
   else { const c=normClient(payload); const i=S.clients.findIndex(x=>x.id===c.id); if(i>=0){ if((S.clients[i].updatedAt||'')>(c.updatedAt||'')) return; S.clients[i]=c; } else S.clients.push(c); }
   rerenderRemote();
 }
@@ -990,7 +1364,7 @@ function updateSync(){ const p=document.querySelector('.top [data-act="flush"]')
 let lastLoad=Date.now();
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && S.user && S.loaded && Date.now()-lastLoad>30000){ lastLoad=Date.now(); refreshQuiet(); } });
 window.addEventListener('online',()=>{ flush().then(n=>{ if(n){ toast('Conexión recuperada: cambios enviados'); } rerenderRemote(); }); });
-async function refreshQuiet(){ try{ await flush(); const {clients,settings}=await api.loadAll(); S.clients=clients.map(normClient); if(settings) S.set=Object.assign(JSON.parse(JSON.stringify(DEF_SETTINGS)),settings); rerenderRemote(); }catch(_){} }
+async function refreshQuiet(){ try{ await flush(); const {clients,settings}=await api.loadAll(); splitRows(clients); if(settings) S.set=Object.assign(JSON.parse(JSON.stringify(DEF_SETTINGS)),settings); rerenderRemote(); }catch(_){} }
 
 /* ---------- Tema ---------- */
 function setTheme(t){ const r=document.documentElement; if(t==='system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme',t); lsSet('ofi-theme',t); S.theme=t; syncThemeColor(); }

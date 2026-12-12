@@ -294,3 +294,6 @@ input[type=date].inp{min-width:0;-webkit-appearance:none;appearance:none;display
 /* Texto visible solo en teléfono */
 .show-sm{display:none}
 @container app (max-width:760px){.show-sm{display:block}}
+.row.wrap{flex-wrap:wrap}
+.row.wrap .main-t{flex:1 1 210px}
+.row.wrap .r{flex-wrap:wrap;margin-left:auto;justify-content:flex-end}
