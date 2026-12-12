@@ -538,7 +538,7 @@ V.reporte = () => {
   const series=months.slice(-6).map(([yy,mm])=>({yy,mm,v:monthStats(yy,mm).cerrados.length})); const mx=Math.max(1,...series.map(s=>s.v));
   const tile=(l,v,n,cls)=>`<div class="kpi ${cls||''}"><span class="l">${l}</span><span class="v">${v}</span><span class="n">${n}</span></div>`;
   const isCur = y===t.getFullYear()&&m===t.getMonth();
-  return top('Reporte mensual',`<button class="btn" data-act="export" data-what="reporte">${ico('dl')}<span class="hide-sm">Exportar a Excel</span></button>`) + `<div class="content">
+  return top('Reporte mensual',`<button class="btn" data-act="duena">${ico('description')}<span class="hide-sm">Reporte para la dueña</span></button><button class="btn" data-act="export" data-what="reporte">${ico('dl')}<span class="hide-sm">Exportar a Excel</span></button>`) + `<div class="content">
   <div class="toolbar"><div class="field" style="flex-direction:row;align-items:center;gap:8px"><label for="rmonth">Mes</label><select class="inp" id="rmonth" style="width:auto">${months.slice().reverse().map(([yy,mm])=>`<option value="${yy}-${mm}" ${yy===y&&mm===m?'selected':''}>${MESL[mm]} ${yy}</option>`).join('')}</select></div>
     <span class="sp"></span><span class="pill">${isCur?'Mes en curso · al '+fdate(TODAY_ISO):'Cierre al '+fdate(iso(new Date(y,m+1,0)))}</span></div>
   <div class="kpis kpis3">
@@ -577,6 +577,7 @@ V.ajustes = () => top('Ajustes') + `<div class="content" style="max-width:900px"
     <div style="display:flex;gap:10px">${ico('win','style="width:26px;height:26px;color:var(--accent)"')}<div><b>Windows</b><ol style="margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px"><li>Abre esta página en Edge o Chrome.</li><li>Pulsa el ícono "Instalar" en la barra de direcciones.</li><li>Queda en el menú Inicio como un programa más.</li></ol></div></div></div>
     <div class="bd" style="border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="color:var(--muted);font-size:13px;flex:1;min-width:200px">Versión ${__APP_VERSION__}. Las mejoras llegan solas: al abrir la app, si hay una versión nueva, se actualiza en segundos.</span><button class="btn sm" data-act="checkupd">${ico('sync','style="width:16px;height:16px"')}Buscar actualización</button></div></section>
   <section class="card"><div class="hd"><h2>Datos y respaldo</h2></div><div class="list">
+    <div class="row"><div class="main-t"><div class="t">Reporte para la dueña</div><div class="s">Excel con el formato de CLIENTES FOCUS: cartera y resumen</div></div><div class="r"><button class="btn sm" data-act="duena">Descargar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Exportar todo a Excel</div><div class="s">Clientes, contratos, bitácora y facturas, en cualquier momento</div></div><div class="r"><button class="btn sm" data-act="export" data-what="todo">${ico('dl')}Exportar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Descargar respaldo completo</div><div class="s">Archivo con toda la información, para guardarlo donde quieras</div></div><div class="r"><button class="btn sm" data-act="backup">${ico('dl')}Descargar</button></div></div>
     <div class="row"><div class="main-t"><div class="t">Cerrar sesión</div><div class="s">${MODE==='local'?'Modo local de prueba: los datos quedan solo en este equipo':'Los datos quedan guardados en la nube'}</div></div><div class="r"><button class="btn sm" data-act="logout">${ico('out')}Salir</button></div></div></div></section></div>`;
@@ -892,6 +893,32 @@ function ajustesExtra(){
     <div class="bd" style="display:flex;flex-direction:column;gap:14px"><p class="note" style="margin:0">Se reemplazan solos: {cliente}, {representante}, {rut}, {plan}, {monto}, {vence}, {direccion}, {anual}, {semestral}, {hoy}.</p>
     ${ps.map((p,i)=>`<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:12px"><div style="display:flex;gap:8px;align-items:center"><input class="inp" data-tpln="${i}" value="${esc(p.n)}" aria-label="Nombre de la plantilla" style="font-weight:600"><button class="btn sm ghost" data-x="tplDel" data-i="${i}" aria-label="Borrar plantilla">${ico('trash','style="width:14px;height:14px"')}</button></div><textarea class="inp" data-tplt="${i}" aria-label="Texto de la plantilla" style="min-height:84px">${esc(p.t)}</textarea></div>`).join('')}
     <div><button class="btn sm ghost" data-x="tplReset">Restaurar las plantillas originales</button></div></div></section>`;
+}
+
+
+/* Reporte para la dueña (formato CLIENTES FOCUS) */
+function duenaRow(c){
+  const k=curK(c); const ven=k?kVenc(k):''; const m=k?(PM[k.periodo]||12):12;
+  const ini=k?((k.renov||[]).length?addMonths(ven,-m):k.inicio):'';
+  const obs=[];
+  if(c.tipo==='D'){ obs.push((c.baja?c.baja.t:'Baja')+(c.baja&&c.baja.f?' el '+fdate(c.baja.f):'')+(c.baja&&c.baja.m?': '+c.baja.m:'')); }
+  else if(isFin(c)){ obs.push(c.factura?'Factura N° '+c.factura.num:stLabel(c.stage)); }
+  else { const a=(ACTIONS[c.stage]?ACTIONS[c.stage](c):[])[0]; obs.push('Etapa: '+stLabel(c.stage)+(isLate(c)?' (atrasado, '+daysIn(c)+' días)':'')); if(a) obs.push('Próximo paso: '+a.l); }
+  const rOpen=(c.rechazos||[]).filter(r=>!r.fReint).pop(); if(rOpen) obs.push('SII rechazó el '+fdate(rOpen.f)+': '+rOpen.causa.toLowerCase());
+  (c.peticiones||[]).filter(p=>p.estado!=='cerrada').forEach(p=>obs.push('Petición SII '+(p.folio?p.folio+' ':'')+PET_EST[p.estado][0].toLowerCase()));
+  pagosSinFactura(c).forEach(x=>obs.push('Pago sin factura: '+clp(x.monto)));
+  if(c.contacto) obs.push('Contacto: '+c.contacto); if(c.intermediario) obs.push('Vía '+c.intermediario);
+  if(c.obs) obs.push(c.obs);
+  return {razon:nombre(c),rut:c.rut,rep:c.rep,repRut:c.repRut,tel:c.tel||c.wa,email:c.email,desde:c.clienteDesde||'',inicio:ini,meses:m,duracion:k?k.periodo:(c.periodo||''),vence:ven,susp:!!(k&&kStat(k)==='susp'),
+    tipoTramite:c.tipo==='C'?'Cambio de dirección':c.tipo==='D'?'Baja':'Cliente nuevo',estado:c.tipo==='D'?'Baja':isFin(c)?'Completado':'Pendiente',obs:obs.join(' · ')};
+}
+async function exportDuena(){
+  toast('Preparando el reporte…');
+  const [{default:ExcelJS},{buildReporteDuena}] = await Promise.all([import('exceljs'),import('./reporteDuena.js')]);
+  const est={Pendiente:0,Completado:1,Baja:2};
+  const rows=S.clients.map(duenaRow).sort((a,b)=>est[a.estado]-est[b.estado]||a.razon.localeCompare(b.razon));
+  const buf=await buildReporteDuena(ExcelJS,rows,TODAY_ISO,S.set.anticipo||30);
+  deliver(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'CLIENTES FOCUS '+TODAY_ISO.split('-').reverse().join('-')+'.xlsx');
 }
 
 /* Excel: hojas nuevas */
@@ -1214,6 +1241,7 @@ document.addEventListener('click',e=>{
   else if(act==='note'){ const t=document.getElementById('note-new'); const v=t.value.trim(); if(!v){ t.focus(); return; } note(c,TODAY_ISO,v); save(c); render(true); toast('Nota agregada'); }
   else if(act==='delnote'){ const i=Number(b.dataset.i); confirmModal('Borrar nota','"'+esc(String(c.notas[i].t).slice(0,120))+'"','Borrar',()=>{ c.notas.splice(i,1); save(c); render(true); toast('Nota borrada'); }); }
   else if(act==='editdate'){ S.editDate=b.dataset.key; render(true); const hi=b.dataset.key.split(':')[1]; const inp=document.getElementById('ed-'+hi); if(inp) inp.focus(); }
+  else if(act==='duena'){ exportDuena().catch(err=>{ console.error(err); toast('No se pudo crear el reporte.'); }); }
   else if(act==='export'){ exportXlsx(b.dataset.what).catch(err=>{ console.error(err); toast('No se pudo crear el archivo.'); }); }
   else if(act==='backup'){ backup(); }
   else if(act==='kmore'){ S.kmore=true; render(true); }
